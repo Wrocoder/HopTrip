@@ -20,6 +20,7 @@ import {AirportContext} from '../components/airport-context';
 import {weekendCopy} from '../../lib/weekend';
 import {destinationTimeCopy} from '../../lib/destination-time';
 import {tripQualityCopy} from '../../lib/trip-quality';
+import {loadFlightGuideLinks} from '../../lib/explore-integration';
 export const dynamic="force-dynamic";
 type Props={searchParams:Promise<Record<string,string|string[]|undefined>>;path?:string;locale?:Locale};
 export async function generateMetadata({searchParams,path="/deals",locale="pl"}:Props) {
@@ -66,6 +67,9 @@ async function DealResultsPage({searchParams,path="/deals",locale="pl"}:Props) {
   const searchError=offers.status==="rejected" && offers.reason instanceof ApiError && [404,422].includes(offers.reason.status) ? "invalid_filters" as const : "unavailable" as const;
   const temporary=offers.status==='rejected' && offers.reason instanceof ApiError && [502,503,504].includes(offers.reason.status)&&!['DESTINATION_TIME_UNSUPPORTED','TRIP_QUALITY_UNSUPPORTED'].includes(offers.reason.code??'');
   const recovery=searchRecovery(filters).slice(0,3);
+  const weekendResults=path==='/tanie-loty-na-weekend'||filters.weekend==='true'||Boolean(filters.weekend_mode);
+  const exploreGuides=weekendResults&&!error&&deals.length
+    ? await loadFlightGuideLinks(deals.map(deal=>deal.destination_slug),locale) : undefined;
   const offset=Number(filters.offset ?? 0);
   function pageLink(next:number) {
     const query=new URLSearchParams({...filters,offset:String(next)});
@@ -81,7 +85,7 @@ async function DealResultsPage({searchParams,path="/deals",locale="pl"}:Props) {
       <Link prefetch={false} href={localizedHref('/deals',locale)}>{t('Wyczyść parametry wyszukiwania')}</Link>
     </>}><p>{temporary ? stateText(locale,'Oferty są chwilowo niedostępne. Spróbuj ponownie z tymi samymi warunkami.') : error}</p></OfferState> : <>
       <p className="result-count" role="status">{t("Liczba ofert:")} <strong>{total.toLocaleString(intlLocales[locale])}</strong>{deals.length>0 && ` · ${t("Wyświetlane:")} ${offset+1}–${offset+deals.length}`}</p>
-      {deals.length ? <DealGrid deals={deals} locale={locale} returnTo={Object.keys(filters).length ? searchUrl("/deals",filters) : undefined}/> : <OfferState kind="empty" title={total>0 ? t("Na tej stronie nie ma ofert") : t("Brak aktualnych ofert")} actions={total>0 ? <Link prefetch={false} href={pageLink(0)}>{t("Wróć do pierwszej strony wyników")}</Link> : <>
+      {deals.length ? <DealGrid deals={deals} locale={locale} exploreGuides={exploreGuides} returnTo={Object.keys(filters).length ? searchUrl("/deals",filters) : undefined}/> : <OfferState kind="empty" title={total>0 ? t("Na tej stronie nie ma ofert") : t("Brak aktualnych ofert")} actions={total>0 ? <Link prefetch={false} href={pageLink(0)}>{t("Wróć do pierwszej strony wyników")}</Link> : <>
         {recovery.map(option=><Link key={option.label} prefetch={false} href={localizedHref(option.href,locale)}>{t(option.label)}</Link>)}
         {recovery.length===0 && <Link prefetch={false} href={localizedHref('/info/price-freshness',locale)}>{t('Sprawdź, jak aktualizujemy oferty')}</Link>}
       </>}><p>{t("Zmień wybrany warunek, aby rozszerzyć wyszukiwanie. Filtry pozostają bez zmian, dopóki nie wybierzesz opcji.")}</p></OfferState>}

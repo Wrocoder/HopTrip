@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {cityGuideHref,googleMapsHref,tileProvider} from '../src/lib/explore.ts';
+import {cityGuideHref,exploreFlightsHref,googleMapsHref,requestedFlightOrigin,tileProvider} from '../src/lib/explore.ts';
 
 test('city route and Google Maps search preserve locale and coordinate order',()=>{
  assert.equal(cityGuideHref({country:'it',slug:'rome'},'en'),'/en/explore/it/rome');
@@ -34,4 +34,17 @@ test('map config defaults off and accepts only explicitly attributed HTTPS XYZ t
  ]) assert.equal(tileProvider({...env,EXPLORE_MAP_TILE_URL:template}),null);
  assert.equal(tileProvider({...env,EXPLORE_MAP_ATTRIBUTION_URL:'javascript:void(0)'}),null);
  assert.equal(tileProvider({...env,EXPLORE_MAP_ATTRIBUTION:''}),null);
+});
+
+test('flight links carry only active departure choices and a mapped destination',()=>{
+ assert.equal(requestedFlightOrigin(undefined,' krk '),'KRK');
+ assert.equal(requestedFlightOrigin('','KRK'),'');
+ assert.equal(requestedFlightOrigin(['KRK','WRO'],'KRK'),'');
+ assert.equal(requestedFlightOrigin('wmi,waw',undefined),'WAW,WMI');
+ assert.equal(exploreFlightsHref('rome','KRK',['KRK'],'en'),'/en/deals?origin=KRK&destination=rome');
+ assert.equal(exploreFlightsHref('rome','WAW,WMI',['WAW','WMI'],'pl'),'/deals?origin=WAW%2CWMI&destination=rome');
+ assert.equal(exploreFlightsHref('rome','WAW,WMI',['WMI'],'pl'),'/deals?destination=rome');
+ assert.equal(exploreFlightsHref('rome','ZZZ',['KRK'],'en'),'/en/deals?destination=rome');
+ assert.equal(exploreFlightsHref(null,'KRK',['KRK'],'en'),'/en/deals?origin=KRK');
+ assert.equal(cityGuideHref({country:'it',slug:'rome'},'en','KRK'),'/en/explore/it/rome?origin=KRK');
 });

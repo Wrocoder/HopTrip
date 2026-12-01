@@ -1,10 +1,13 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from pydantic import Field
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db.session import get_db
-from app.schemas.explore import CityResult, GuideResult, Locale
+from app.schemas.explore import CityResult, FlightGuideResult, GuideResult, Locale
 from app.services import explore
 
 
@@ -14,6 +17,18 @@ def enabled():
 
 
 router = APIRouter(prefix="/api/v1/explore", tags=["explore"], dependencies=[Depends(enabled)])
+DestinationSlug = Annotated[str, Field(
+    max_length=160, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+)]
+
+
+@router.get("/flight-guides", response_model=list[FlightGuideResult])
+def flight_guides(destination: Annotated[list[DestinationSlug], Query(min_length=1, max_length=20)],
+                  locale: Locale = "pl", db: Session = Depends(get_db)):
+    try:
+        return explore.flight_guides(db, destination, locale)
+    except OperationalError as error:
+        raise HTTPException(503, "Explore temporarily unavailable") from error
 
 
 @router.get("/cities", response_model=list[CityResult])

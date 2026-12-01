@@ -3,6 +3,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -146,9 +147,15 @@ def test_city_airport_alias_and_different_return_airports_keep_exact_source_tick
     db.get(Destination, deal.destination_id).iata_code = destination
     db.add(DestinationAlias(destination_id=deal.destination_id, code=airport,
                             kind="AIRPORT", provider_code="travelpayouts_data"))
+    # Force a different local departure date in Poland from the UTC timestamp.
+    departure = utc(offer.depart_at).replace(hour=23, minute=30, second=0, microsecond=0)
+    deal.depart_at = offer.depart_at = departure
     offer.return_at = offer.depart_at + timedelta(days=3)
-    # Synthetic source ticket, not a newly supported URL construction contract.
-    ticket = f"/search/{origin}{offer.depart_at:%d%m}{destination}{offer.return_at:%d%m}1?t=opaque"
+    return_zone = {"BCN": "Europe/Madrid", "LTN": "Europe/London", "CDG": "Europe/Paris"}[return_origin]
+    deal.trip_start = departure.astimezone(ZoneInfo("Europe/Warsaw")).date()
+    deal.trip_end = offer.return_at.astimezone(ZoneInfo(return_zone)).date()
+    deal.nights = (deal.trip_end - deal.trip_start).days
+    ticket = f"/search/{origin}{deal.trip_start:%d%m}{destination}{deal.trip_end:%d%m}1?t=opaque"
     offer.raw_payload = {**offer.raw_payload, "link": ticket, "origin_airport": origin,
         "destination": destination, "destination_airport": airport,
         "return_origin_airport": return_origin, "return_destination_airport": return_destination,

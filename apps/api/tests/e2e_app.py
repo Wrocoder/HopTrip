@@ -221,13 +221,14 @@ def clear_growth():
 
 
 @app.post("/__test__/growth")
-def growth_fixture():
+def growth_fixture(explore: bool = False):
     clear_growth()
     with Session(engine) as db:
         provider = db.scalar(select(DataProvider).limit(1))
         destination = db.scalar(select(Destination).where(Destination.slug == "rome"))
         for index in range(17):
             code = "KRK" if index < 15 else "WAW" if index == 15 else "WMI"
+            arrival_airport = "FCO" if explore and index == 0 else "CIA"
             origin = db.scalar(select(Airport).where(Airport.iata_code == code))
             now = datetime.now(UTC)
             start = datetime(2030, 5, 3, 10, tzinfo=UTC)
@@ -235,8 +236,8 @@ def growth_fixture():
             offer = TravelOffer(data_provider_id=provider.id, external_id=f"growth-{index}",
                                 source="travelpayouts_data", product_type="FLIGHT", departure_precision="TIME",
                                 depart_at=start, return_at=end, original_price=100 + index, original_currency="PLN",
-                                raw_payload={"origin_airport": code, "destination_airport": "CIA",
-                                             "return_origin_airport": "CIA", "return_destination_airport": code,
+                                raw_payload={"origin_airport": code, "destination_airport": arrival_airport,
+                                             "return_origin_airport": arrival_airport, "return_destination_airport": code,
                                              "departure_at": start.isoformat(), "return_at": end.isoformat(),
                                              "duration_to": 120, "duration_back": 120, "transfers": 0, "return_transfers": 0})
             db.add(offer)
@@ -244,7 +245,8 @@ def growth_fixture():
             deal = Deal(slug=f"growth-{index}", origin_airport_id=origin.id, destination_id=destination.id,
                         trip_start=start.date(), trip_end=end.date(), depart_at=start, nights=2, travelers=1,
                         flight_price_pln=100 + index, total_estimated_pln=100 + index, price_per_person_pln=100 + index,
-                        deal_score=80, confidence=0, last_verified_at=now, expires_at=now + timedelta(hours=2))
+                        deal_score=80, confidence=0, last_verified_at=now,
+                        expires_at=now + timedelta(hours=-1 if explore and index == 1 else 2))
             db.add(deal)
             db.flush()
             db.add(DealComponent(deal_id=deal.id, component_type="FLIGHT", travel_offer_id=offer.id, price_pln=100 + index))
@@ -756,12 +758,16 @@ if get_settings().explore_enabled:
         )
         seed.items[0].photo = rome.items[0].photo
         twin = seed.model_copy(update={"country": "fr", "region": "Second region", "aliases": {}})
+        db.add(Destination(slug="prague", city="Prague", country="Czechia", country_code="CZ"))
+        db.flush()
+        load_draft(db, seed.model_copy(update={"slug": "draft-milan", "destination": "milan"}), "synthetic")
         previews = []
         for path in sorted((Path(__file__).parents[1] / "app/data/explore").glob("*/*.json")):
             city = GuideSeed.model_validate_json(path.read_bytes())
             previews.append(seed.model_copy(update={
                 "country": city.country, "slug": f"preview-{city.slug}", "region": city.region,
                 "aliases": city.aliases, "translations": city.translations,
+                "destination": city.slug if city.slug in ("rome", "prague") else None,
             }))
         for draft in (seed, twin, *previews):
             revision = load_draft(db, draft, "synthetic")
@@ -771,3 +777,25 @@ if get_settings().explore_enabled:
             edit_revision(db, draft.country, draft.slug, revision.id, revision.checksum,
                           "synthetic", "publish", expected=0)
         db.commit()
+
+    explore_link_reads = 0
+    explore_links_available = True
+
+    @app.middleware("http")
+    async def observe_explore_link_reads(request, call_next):
+        global explore_link_reads
+        if request.url.path == "/api/v1/explore/flight-guides":
+            explore_link_reads += 1
+            if not explore_links_available:
+                return JSONResponse({"detail": "Fixture unavailable"}, status_code=503)
+        return await call_next(request)
+
+    @app.get("/__test__/explore-link-reads")
+    def explore_link_reads_count():
+        return {"reads": explore_link_reads}
+
+    @app.post("/__test__/explore-link-reads")
+    def explore_link_reads_set_available(available: bool):
+        global explore_links_available
+        explore_links_available = available
+        return {"available": available}

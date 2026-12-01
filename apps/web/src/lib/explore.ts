@@ -1,11 +1,34 @@
 import {localizedHref} from './i18n/routing.ts';
+import {normalizedOrigin} from './origin-preference.ts';
+import {searchUrl} from './search-policy.ts';
+import type {Locale} from './i18n/config';
 
 export type ExploreLocale = 'pl' | 'en';
 export type MapPoint = {id:string; rank:number; name:string; latitude:number; longitude:number};
 export type TileProvider = {template:string; attribution:string; attributionUrl:string};
 
-export function cityGuideHref(city:{country:string;slug:string}, locale:ExploreLocale):string {
- return localizedHref('/explore/'+city.country+'/'+city.slug,locale);
+export function cityGuideHref(city:{country:string;slug:string},locale:ExploreLocale,origin?:string):string {
+ const query = origin ? '?'+new URLSearchParams({origin}) : '';
+ return localizedHref('/explore/'+city.country+'/'+city.slug+query,locale);
+}
+
+export function exploreLocale(locale:Locale):ExploreLocale {
+ return locale==='pl'?'pl':'en';
+}
+
+export function requestedFlightOrigin(explicit:unknown,stored:unknown):string {
+ const candidate = explicit===undefined?stored:explicit;
+ if (typeof candidate==='string' && ['WAW,WMI','WMI,WAW'].includes(candidate.trim().toUpperCase()))
+  return 'WAW,WMI';
+ return normalizedOrigin(candidate);
+}
+
+export function exploreFlightsHref(destination:string|null|undefined,origin:string,
+  activeAirports:readonly string[],locale:ExploreLocale):string {
+ const validOrigin = origin && origin.split(',').every(iata=>activeAirports.includes(iata));
+ return localizedHref(searchUrl('/deals',{
+  destination:destination??undefined,origin:validOrigin?origin:undefined,
+ }),locale);
 }
 
 export function googleMapsHref(latitude:number,longitude:number):string {

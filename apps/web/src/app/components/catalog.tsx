@@ -5,7 +5,7 @@ import {CountryFlag} from "./country-flag";
 import {flightPriceBasis} from "../../lib/flight-facts";
 import {cityLabel,originLabel} from "../../lib/cities";
 import Link from "next/link";
-import {Deal} from "../../lib/api";
+import type {Deal,FlightGuide} from "../../lib/api";
 import {date} from "../../lib/i18n/format";
 import {getMessages} from "../../lib/i18n/messages";
 import type {Locale} from "../../lib/i18n/config";
@@ -17,9 +17,10 @@ import {PriceFreshness} from "./price-freshness";
 import {Impression} from "./deal-view-tracker";
 import {ScoreDetails} from "./score-details";
 import {ScoreTrigger} from "./score-trigger";
+import {ExploreGuideLink} from "./explore-guide-link";
 type CardOptions = {locale?:Locale;returnTo?:string;preview?:boolean};
 
-export function DealCard({deal,locale="pl",returnTo,preview=false}:CardOptions & {deal:Deal}) {
+export function DealCard({deal,locale="pl",returnTo,preview=false,exploreGuide}:CardOptions & {deal:Deal;exploreGuide?:FlightGuide}) {
   const pl=getMessages(locale),t=(source:CatalogKey)=>catalogText(locale,source);
   const detailHref=localizedHref(`/deals/${deal.slug}${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`,locale);
   const {nights}=timelineView(deal,locale);
@@ -44,11 +45,12 @@ export function DealCard({deal,locale="pl",returnTo,preview=false}:CardOptions &
        <span className="card-baggage-scope flight-baggage-scope">{t('Bagaż do sprawdzenia')}</span></p>
       <TripDetails deal={deal} locale={locale} qualityDetails/>
       <ScoreTrigger slug={deal.slug} href={`${detailHref}#score`} destination={cityLabel(deal.destination_city,deal.destination_slug,locale)} locale={locale}><ScoreDetails deal={deal} locale={locale}/></ScoreTrigger>
+      {exploreGuide && <p><ExploreGuideLink guide={exploreGuide} locale={locale} origin={deal.origin_code}/></p>}
     </>}
   </article>;
 }
-export function DealGrid({deals,locale="pl",returnTo,preview=false}:CardOptions & {deals:Deal[]}) {
+export function DealGrid({deals,locale="pl",returnTo,preview=false,exploreGuides}:CardOptions & {deals:Deal[];exploreGuides?:ReadonlyMap<string,FlightGuide>}) {
   const pl=getMessages(locale),t=(source:CatalogKey)=>catalogText(locale,source);
-  return deals.length ? <><section className="deal-grid">{deals.map(d=><DealCard key={d.slug} deal={d} locale={locale} returnTo={returnTo} preview={preview}/>)}</section>{!preview && <p className="catalog-note">{t("Przedział między przylotem a odlotem obejmuje też sen, transfery i odprawę — to nie czas samego zwiedzania. Cena lotu za osobę. Dostępność, bagaż i rozkład potwierdź u partnera; nocleg osobno.")}</p>}</>
+  return deals.length ? <><section className="deal-grid">{deals.map(d=><DealCard key={d.slug} deal={d} locale={locale} returnTo={returnTo} preview={preview} exploreGuide={exploreGuides?.get(d.destination_slug)}/>)}</section>{!preview && <p className="catalog-note">{t("Przedział między przylotem a odlotem obejmuje też sen, transfery i odprawę — to nie czas samego zwiedzania. Cena lotu za osobę. Dostępność, bagaż i rozkład potwierdź u partnera; nocleg osobno.")}</p>}</>
     : <div className="empty-state"><span className="empty-mark" aria-hidden="true">↗</span><p>{pl.empty}</p><Link className="text-link" href={localizedHref("/info/price-freshness",locale)}>{t("Co oznacza świeżość oferty")} <span aria-hidden="true">→</span></Link></div>;
 }

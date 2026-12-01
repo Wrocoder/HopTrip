@@ -1,4 +1,4 @@
-import type {Airport,Deal,DealResults,Destination,ExploreCity,ExploreGuide} from './api';
+import type {Airport,Deal,DealResults,Destination,ExploreCity,ExploreGuide,FlightGuide} from './api';
 import type {EventFlightFit} from './event-flight-fit';
 import {validCalendarDate} from './calendar-date.ts';
 import {isAirportContext,type AirportContext} from './airport-context.ts';
@@ -150,6 +150,7 @@ const exploreCityFields = {
  country:(v:unknown)=>typeof v==='string'&&/^[a-z]{2}$/.test(v),
  slug:(v:unknown)=>typeof v==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v)
 };
+const exploreDestinationSlug:Check=v=>exploreCityFields.slug(v)&&String(v).length<=160;
 export function isExploreCities(v:unknown):v is ExploreCity[]{
  return Array.isArray(v)&&v.every(item=>shape(item,exploreCityFields));
 }
@@ -170,5 +171,11 @@ export function isExploreGuide(v:unknown):v is ExploreGuide{
   longitude:v=>number(v)&&Math.abs(Number(v))<=180,
  },{photo:nullable(photo)});
  return shape(v,{...exploreCityFields,intro:text,reviewed_at:timestamp,
-  items:v=>Array.isArray(v)&&v.length>=5&&v.length<=10&&v.every(place)});
+  items:v=>Array.isArray(v)&&v.length>=5&&v.length<=10&&v.every(place)},
+  {destination_slug:nullable(exploreDestinationSlug)});
+}
+export function isFlightGuides(v:unknown):v is FlightGuide[]{
+ return Array.isArray(v)&&v.length<=20&&v.every(item=>shape(item,{
+  ...exploreCityFields,destination_slug:exploreDestinationSlug,
+ }));
 }

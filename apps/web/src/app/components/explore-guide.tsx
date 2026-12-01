@@ -7,6 +7,7 @@ import {ApiError,getExploreGuide,searchExploreCities,type ExplorePlace} from '..
 import {localizedHref,languageAlternates} from '../../lib/i18n/routing';
 import {countryLabel} from '../../lib/country-label';
 import {cityGuideHref,googleMapsHref,tileProvider,type ExploreLocale} from '../../lib/explore';
+import {loadExploreFlightsHref} from '../../lib/explore-integration';
 import {exploreCopy as copy} from '../../lib/i18n/explore-copy';
 import {ExplorePlaces} from './explore-places';
 import {ExploreSearch} from './explore-search';
@@ -39,15 +40,17 @@ export async function exploreMetadata({params}:{params:Promise<ExploreParams>}):
  const title=key?(await readGuide(key,locale)).name+' · '+copy[locale].places:copy[locale].title;
  return {title,robots:{index:false,follow:false},alternates:{canonical:localizedHref(path,locale),languages:languageAlternates(path,['pl','en'])}};
 }
-export async function ExplorePage({params,searchParams}:{params:Promise<ExploreParams>;searchParams:Promise<{q?:string|string[]}>}){
+export async function ExplorePage({params,searchParams}:{params:Promise<ExploreParams>;searchParams:Promise<{q?:string|string[];origin?:string|string[]}>}){
  const {locale,key,path}=route(await params),t=copy[locale];
  if(key){
   const g=await readGuide(key,locale);
+  const flightsHref=await loadExploreFlightsHref(g.destination_slug,(await searchParams).origin,locale);
   const provider=g.items.every(p=>Math.abs(p.latitude)<=85) ? tileProvider(process.env) : null;
   return <main className="page-shell"><article className={styles.guide}><a href={localizedHref('/explore',locale)}>{t.back}</a>
    <header className={styles.guideHeader}>
    <h1>{g.name} · {t.places} ({g.items.length})</h1><p>{g.intro}</p>
    <p>{t.date}: <time dateTime={g.reviewed_at}>{new Intl.DateTimeFormat(locale,{dateStyle:'long',timeZone:'UTC'}).format(new Date(g.reviewed_at))}</time></p>
+   <p><a className="button button-secondary" data-explore-flights href={flightsHref}>{g.destination_slug?t.cityFlights:t.flights}</a></p>
    </header>
    <ExplorePlaces provider={provider} locale={locale} items={g.items.map(p=>({
     point:{id:p.id,name:p.name,rank:p.rank,latitude:p.latitude,longitude:p.longitude},

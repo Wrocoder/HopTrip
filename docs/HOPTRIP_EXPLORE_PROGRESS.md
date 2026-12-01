@@ -1,6 +1,6 @@
 # HopTrip Explore progress
 
-**2026-12-01 · Phase 3 · Карта и поиск городов**
+**2026-12-02 · Phase 4 · Связь с каталогом перелётов**
 
 Explore fits the current application. The smallest useful first release for development is a PL/EN Rome guide read from the existing PostgreSQL database and rendered by the existing Next.js shell. The main work is establishing what can be published, how a revision stays consistent, and which city a flight link actually selects. A map, import scheduler and public launch can each wait for their own phase.
 
@@ -97,7 +97,7 @@ This measures in-process API/SQLite work. A preliminary run under concurrent che
 
 ## Task ledger
 
-Status vocabulary is `TODO`, `IN_PROGRESS`, `DONE` and `BLOCKED`. E0 closes the discovery gate. E4–E8 remain proposals. Future updates should attach files, commands/results and unresolved decisions to the affected ID before advancing its status.
+Status vocabulary is `TODO`, `IN_PROGRESS`, `DONE` and `BLOCKED`. E0 closes the discovery gate. E5–E8 remain proposals. Future updates should attach files, commands/results and unresolved decisions to the affected ID before advancing its status.
 
 | Task | Status | Evidence or next deliverable |
 |---|---|---|
@@ -120,10 +120,10 @@ Status vocabulary is `TODO`, `IN_PROGRESS`, `DONE` and `BLOCKED`. E0 closes the 
 | E3.2 | DONE | Leaflet, выбор в обе стороны, адаптивное расположение и отказ слоя проверены на тестовых тайлах. |
 | E3.3 | DONE | Ссылки Google Maps с координатами; фильтры по категориям остаются в E8.1. |
 | E3.4 | DONE | PL/EN, 404 для RU/UK, 320/1280 px, Axe, сборка и измерение размера отложенного модуля. |
-| E4.1 | TODO | Validate flight mappings against target data and adapt search URLs. |
-| E4.2 | TODO | Guide-to-flight CTA and optional bounded offers. |
-| E4.3 | TODO | Reverse links and approved site navigation. |
-| E4.4 | TODO | Multi-airport, expiry, filter and latency regressions. |
+| E4.1 | DONE | Проверены 5 соответствий каталога и IATA-алиасы, фильтр строится через существующий searchUrl. |
+| E4.2 | DONE | Переход из гида сохраняет язык, проверенный вылет и направление. Цена показывается в каталоге. |
+| E4.3 | DONE | Обратные ссылки на направлениях, в предложениях, результатах на выходные и подходящих меню. |
+| E4.4 | DONE | Проверены FCO/CIA, пустая выдача, просроченный тариф, 503 и один запрос за гидами на страницу. |
 | E5.1 | TODO | Metadata, real HTTP statuses, structured data and sitemap. |
 | E5.2 | TODO | Methodology, credits, consent-aware events and monitoring. |
 | E5.3 | TODO | Security, performance, accessibility and core regression suite. |
@@ -234,6 +234,35 @@ python -m app.jobs.explore refresh app/data/explore/it/rome.json --actor editor 
 | Статус | Работа |
 |---|---|
 | BLOCKED | Боевой слой карты ожидает выбора провайдера, подтверждения условий использования, атрибуции и бюджета. Публичный OSM использует ограниченные ресурсы и работает без SLA. MapTiler Free рассчитан на тесты и некоммерческое использование. Flex указан по $30/месяц до перерасхода, выше ориентира $20 из плана. При его выборе нужны публичный ключ с ограничением по домену и лимит расходов. [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/), [Тарифы MapTiler](https://www.maptiler.com/cloud/pricing/), [Лимиты расходов](https://docs.maptiler.com/guides/account/controlling-expenses/), [Ограничение ключа](https://docs.maptiler.com/guides/developer/credentials/api-key/) |
-| TODO | E4 — переходы между опубликованными гидами и предложениями перелётов с сохранением языка, направления и аэропорта вылета. |
+| DONE | E4 — переходы между опубликованными гидами и предложениями перелётов. Реализация и проверки описаны ниже. |
 | TODO | E5 — редакционное согласование пяти черновиков, лимиты публичного поиска, SEO, аналитика, проверка карты с выбранным провайдером и выпуск. |
 | TODO | E6–E8 — расширение каталога, монетизация и дополнительные функции. |
+
+## E4. Гиды и перелёты
+
+Связь строится по существующему `Destination.id`. При чтении API проверяет, что запись каталога активна и относится к той же стране. В фильтр каталога передаётся её канонический slug. Изолированная база PostgreSQL подтвердила все пять пилотных сопоставлений.
+
+| Город | Фильтр каталога | Аэропорты по справочнику |
+|---|---|---|
+| Рим | `rome` | CIA, FCO |
+| Барселона | `barcelona` | BCN |
+| Париж | `paris` | BVA, CDG, ORY |
+| Прага | `prague` | PRG |
+| Краков | `krakow` | KRK |
+
+Кнопка в гиде открывает обычный каталог с текущим языком. Явный `origin` имеет приоритет над сохранённым аэропортом. Допустимые значения сверяются с активным справочником. Комбинация WAW/WMI сохраняется при наличии обоих аэропортов. Неактивный или неизвестный аэропорт опускается. Для города без связи открывается общий поиск. При отсутствии актуальных предложений для связанного города фильтр города сохраняется, а каталог показывает своё пустое состояние. Цены и доступность отображаются в существующем каталоге, отдельный блок тарифов в гид не добавлялся.
+
+Обратные ссылки доступны на странице направления, в разделе пребывания на странице предложения и в результатах поиска на выходные. Ссылки из карточки перелёта передают её аэропорт вылета. Для RU/UK переход ведёт в английский гид и помечен языком. Верхнее и нижнее меню Explore доступны на PL/EN. Компактные карточки главной сохраняют один переход к предложению.
+
+`GET /api/v1/explore/flight-guides` принимает до 20 точных slug и язык. Возвращаются только активные направления с текущей опубликованной и согласованной редакцией для этого языка. Черновики, отключённые направления и неоднозначные соответствия исключаются. Поиск перелётов не выполняет запросы Explore. Страница результатов на выходные делает один дополнительный HTTP-запрос, который выполняет один SQL SELECT. При ошибке или тайм-ауте 1,2 с исчезает только необязательная ссылка на гид. При выключенном Explore запросов за ссылками нет.
+
+### Проверки и исходные ограничения
+
+- Сопоставления сверены по фактическим строкам локального каталога, связанным FK и IATA-алиасам. В браузерной выдаче по одному фильтру `rome` доступны предложения с FCO и CIA. Просроченное предложение исключено из выдачи и возвращает 404 на API.
+- Один запрос на страницу результатов на выходные подтверждён без JavaScript. При ответе API Explore 503 цены и ссылки на предложения остаются в HTML.
+- Три сценария проверки ссылок бронирования первоначально упали и на E4, и на чистом коммите E3. Причина — UTC-даты в тестовом билете и в тестовой записи расходились с локальным днём вылета около полуночи. Исправлен только тестовый сценарий, который теперь фиксирует вылет в 23:30 UTC и независимо вычисляет локальные даты обоих участков. Рабочий адаптер ссылок не менялся.
+- Реальные гиды остаются черновиками. Браузерные проверки используют локальные тестовые публикации. Для боевой карты сохраняется зависимость от выбора поставщика, условий и бюджета.
+
+**Итог E4.** Прошли 1417 backend-тестов на PostgreSQL 16, 426 frontend unit-тестов, Ruff, mypy, ESLint, TypeScript и production build. Прошли 25 сценариев Playwright на собранном сервере: 20 с включённым Explore на desktop/mobile и пять при выключенном Explore. При параллельной нагрузке один ранний браузерный прогон получил временную ошибку чтения каталога. Повтор отдельно от backend-набора прошёл целиком.
+
+**Следующая фаза E5** остаётся `TODO`. Нужны проверка и согласование черновиков на двух языках, предрелизный SEO и аналитика, лимиты запросов для подсказок, проверки безопасности, доступности и производительности. Выпуск остаётся отдельным решением после проверки на staging.

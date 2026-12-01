@@ -108,6 +108,10 @@ class CityResult(Record):
     name: str
 
 
+class FlightGuideResult(CityResult):
+    destination_slug: str
+
+
 class PlaceResult(Copy):
     id: Slug
     rank: int
@@ -123,4 +127,5 @@ class GuideResult(CityResult):
     locale: Locale
     intro: str
     reviewed_at: datetime
+    destination_slug: str | None = None
     items: list[PlaceResult]
