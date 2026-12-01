@@ -27,6 +27,11 @@ def normalize(value: str) -> str:
 
 def load_draft(db: Session, seed: GuideSeed, actor: str) -> GuideRevision:
     body = seed.model_dump(mode="json")
+    for item in body["items"]:
+        # Preserve checksums for E1 seeds loaded before these optional fields existed.
+        for field in ("photo", "wikidata_qid"):
+            if item[field] is None:
+                del item[field]
     checksum = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
     find_city = select(GuideCity).where(
         GuideCity.country == seed.country, GuideCity.slug == seed.slug
@@ -148,5 +153,6 @@ def guide(db: Session, country: str, slug: str, locale: Locale) -> dict | None:
             "reviewed_at": reviewed.replace(tzinfo=UTC) if reviewed.tzinfo is None else reviewed,
             "items": [{"id": item.poi_id, "rank": item.rank, "latitude": item.latitude,
                        "longitude": item.longitude, "category": item.snapshot["category"],
-                       "sources": item.snapshot["sources"], **item.snapshot["translations"][locale]}
+                       "sources": item.snapshot["sources"], "photo": item.snapshot.get("photo"),
+                       **item.snapshot["translations"][locale]}
                       for item in items]}

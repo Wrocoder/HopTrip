@@ -1,8 +1,9 @@
 import styles from './explore.module.css';
 import type {Metadata} from 'next';
+import Image from 'next/image';
 import {cache} from 'react';
 import {notFound} from 'next/navigation';
-import {ApiError,getExploreGuide,searchExploreCities} from '../../lib/api';
+import {ApiError,getExploreGuide,searchExploreCities,type ExplorePlace} from '../../lib/api';
 import {localizedHref,languageAlternates} from '../../lib/i18n/routing';
 
 type Locale='pl'|'en';
@@ -21,6 +22,18 @@ const readGuide=cache(async(key:string,locale:Locale)=>{
  try{return await getExploreGuide(key,locale);}
  catch(e){if(e instanceof ApiError&&e.status===404)notFound();throw e;}
 });
+function PlacePhoto({place,locale}:{place:ExplorePlace;locale:Locale}){
+ const photo=place.photo;
+ if(!photo)return null;
+ const sourceLabel=locale==='pl'?'Plik w Wikimedia Commons':'Wikimedia Commons file';
+ return <figure className={styles.photo}>
+  <Image src={`/media/explore/${photo.asset}.jpg`} width={photo.width} height={photo.height}
+   unoptimized loading="lazy" alt={place.name}/>
+  <figcaption>{photo.author} · <a href={photo.source}>{sourceLabel}</a> ·{' '}
+   <a href={photo.license_url}>{photo.license}</a> · {locale==='pl'?'Bez zmian':'Unmodified'}
+  </figcaption>
+ </figure>;
+}
 export async function exploreMetadata({params}:{params:Promise<ExploreParams>}):Promise<Metadata>{
  const {key,path,locale}=route(await params);
  const title=key?(await readGuide(key,locale)).name+' · '+copy[locale].places:copy[locale].title;
@@ -33,7 +46,9 @@ export async function ExplorePage({params,searchParams}:{params:Promise<ExploreP
   return <main className="page-shell"><article className={styles.guide}><a href={localizedHref('/explore',locale)}>{t.back}</a>
    <h1>{g.name} · {t.places} ({g.items.length})</h1><p>{g.intro}</p>
    <p>{t.date}: <time dateTime={g.reviewed_at}>{new Intl.DateTimeFormat(locale,{dateStyle:'long',timeZone:'UTC'}).format(new Date(g.reviewed_at))}</time></p>
-   <ol>{g.items.map(p=><li key={p.id}><h2>{p.name}</h2><p>{p.summary}</p>{p.sources.map(s=><a key={s.url} href={s.url}>{s.label} · {p.name}</a>)}</li>)}</ol>
+   <ol>{g.items.map(p=><li key={p.id}><h2>{p.name}</h2><PlacePhoto place={p} locale={locale}/><p>{p.summary}</p>
+    <div className={styles.sources}>{p.sources.map(s=><a key={s.url} href={s.url}>{s.label} · {p.name}</a>)}</div>
+   </li>)}</ol>
   </article></main>;
  }
  const raw=(await searchParams).q,q=typeof raw==='string'?raw.trim().slice(0,100):'';

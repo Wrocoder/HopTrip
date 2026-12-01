@@ -1,6 +1,6 @@
 # HopTrip Explore progress
 
-**2026-12-01 · Phase 1 · Локальная реализация и проверка**
+**2026-12-01 · Phase 2 · Импорт и редакционные черновики**
 
 Explore fits the current application. The smallest useful first release for development is a PL/EN Rome guide read from the existing PostgreSQL database and rendered by the existing Next.js shell. The main work is establishing what can be published, how a revision stays consistent, and which city a flight link actually selects. A map, import scheduler and public launch can each wait for their own phase.
 
@@ -97,7 +97,7 @@ This measures in-process API/SQLite work. A preliminary run under concurrent che
 
 ## Task ledger
 
-Status vocabulary is `TODO`, `IN_PROGRESS`, `DONE` and `BLOCKED`. E0 closes the discovery gate. E2–E8 remain proposals. Future updates should attach files, commands/results and unresolved decisions to the affected ID before advancing its status.
+Status vocabulary is `TODO`, `IN_PROGRESS`, `DONE` and `BLOCKED`. E0 closes the discovery gate. E3–E8 remain proposals. Future updates should attach files, commands/results and unresolved decisions to the affected ID before advancing its status.
 
 | Task | Status | Evidence or next deliverable |
 |---|---|---|
@@ -110,12 +110,12 @@ Status vocabulary is `TODO`, `IN_PROGRESS`, `DONE` and `BLOCKED`. E0 closes the 
 | E1.3 | DONE | Тестовый город отделён от черновика Rome. Проверены пять источников и координаты. Публикация реального гида ожидает редактора PL/EN. |
 | E1.4 | DONE | SSR, форма GET, поиск по алиасам, список, источники, дата проверки и переключение PL/EN. Браузерный сценарий работает без JS. |
 | E1.5 | DONE | Локальные проверки CI, PostgreSQL 16, браузерные маршруты с флагом в обоих состояниях и JS-off. Результаты ниже. |
-| E2.1 | TODO | Bounded source adapters, caching and run records. |
-| E2.2 | TODO | Geographic validation, deduplication, ranking and overrides. |
-| E2.3 | TODO | Per-file Commons rights and image credits. |
-| E2.4 | TODO | Optional enrichment, output validation and budgets; retain manual path. |
-| E2.5 | TODO | Import, refresh, review and QA export with failure tests. |
-| E2.6 | TODO | Five pilot drafts and editorial review. |
+| E2.1 | DONE | Wikidata и Commons, ограниченный геопоиск, кэш, повторы и журнал запусков. |
+| E2.2 | DONE | Проверка границ и координат, дубликаты QID и близкие одноимённые объекты, оценки и редакционный порядок. |
+| E2.3 | DONE | Проверка метаданных CC BY/CC BY-SA, локальная доставка оригинала и атрибуция. Проверено на одном реальном файле. |
+| E2.4 | DONE | Ручной путь и опциональный импорт структурированных правок из файла. Внешний LLM и платный бюджет отложены. |
+| E2.5 | DONE | CLI import, refresh, qa-report, review и тесты с ошибками источников, повторами и восстановлением журнала. |
+| E2.6 | DONE | Пять черновиков, 25 мест, источники и координаты проверены. Согласование текстов PL/EN остаётся редакционным шагом перед публикацией. |
 | E3.1 | TODO | Accessible suggestions, aliases, ambiguity and empty results. |
 | E3.2 | TODO | Responsive map/list selection and provider fallback. |
 | E3.3 | TODO | Coordinate links and scoped category controls. |
@@ -180,3 +180,41 @@ python -m app.jobs.explore rollback it rome "$PREVIOUS" --checksum "$PREVIOUS_HA
 | Производительность | Тот же локальный TestClient/SQLite, прогрев + 30 последовательных запросов после завершения других тестов. Направления p50/p95 3,87/4,75 мс, перелёты 23,52/25,96 мс, опубликованный гид с пятью объектами 4,65/5,88 мс и ровно два SQL-запроса за чтение. |
  
 Браузерный прогон работал через Next dev. Дополнительный запуск собранного сервера командой next start для HTTP smoke был отклонён автоматической проверкой команд среды. Production build подтверждён отдельно. Удалённый CI и выкладка не запускались. Следующий редакционный шаг — проверка и отдельное одобрение реального черновика PL и EN.
+
+## E2. Источники и редакционный импорт
+
+Ветка `feature/explore-e2` продолжает E1. Импорт читает локальный seed через существующий CLI и записывает новую редакцию только при отличии контрольной суммы. Редакционные операции по-прежнему используют отдельное согласование PL и EN. `import` и `refresh` используют отдельную от импорта перелётов блокировку PostgreSQL и журнал `job_runs`. Брошенные записи восстанавливаются при следующем запуске с этой блокировкой. Повторный запуск оставляет историю попыток и переиспользует редакцию. `qa-report` работает без записи в базу. Новой миграции нет, дополнительные поля хранятся в снимке объекта.
+
+Примеры из `apps/api` для локального окружения:
+
+```sh
+python -m app.jobs.explore qa-report app/data/explore/it/rome.json
+python -m app.jobs.explore discover app/data/explore/it/rome.json --wikimedia-cache /path/to/local/cache --limit 12
+python -m app.jobs.explore commons-photo "File:The Colosseum in Rome, Italy.jpg" --wikimedia-cache /path/to/local/cache
+python -m app.jobs.explore import app/data/explore/it/rome.json --actor editor --apply
+python -m app.jobs.explore refresh app/data/explore/it/rome.json --actor editor --wikimedia-cache /path/to/local/cache --apply
+```
+
+- Без `--wikimedia-cache` команды `qa-report`, `import` и `refresh` используют только seed. С параметром выполняется проверка координат по QID и метаданных разрешённых файлов. Расхождение с Wikidata свыше 1 км останавливает импорт. Исходные координаты, тексты и даты проверки остаются частью проверяемого seed. Подбор новых точек ограничен прямыми типами и географическим прямоугольником, максимум 100 идентификаторов. Кэш JSON на 24 часа, фиксированные HTTPS API, идентифицируемый User-Agent, запрет перенаправлений, ограничение времени и размера ответа, не более трёх попыток, обработка 429/5xx и Retry-After.
+- `--rank` применяет оценку `explore-v1` с фиксированными весами 35/35/20/10 и сравнением ID при ничьей. Туристическая уместность в этой версии следует из допуска в редакционный список. Ссылки Wikidata дают сигнал известности только при наличии ответа провайдера. Разнообразие влияет на порядок, все 5–10 допущенных объектов сохраняются. Обычный импорт сохраняет порядок редактора. Подозрительная пара с одинаковым нормализованным названием в пределах 200 м отправляется на разбор путём остановки импорта с указанием обоих ID.
+- `--enrichment FILE` принимает JSON с `input_hash` из исходного `qa-report` и массивом `suggestions`. Каждая запись содержит `poi_id`, `locale`, `text` с `name` и `summary` и `source_urls` из источников этого объекта. Проверяются совпадение исходной версии, идентификаторы, ссылки и структура. Фактическое соответствие текста источникам проверяет редактор. Сетевой клиент LLM в E2 не включён, стоимость запросов к платным поставщикам равна нулю.
+- Фото поставляется как проверенный локальный JPEG. Модель принимает разрешённую страницу файла Commons, автора и каноническую ссылку на CC BY/CC BY-SA 3.0/4.0, размеры до 1200 px и отметку о неизменённом оригинале. Для пилота проверен и скопирован исходный файл Колизея, 960 × 720, автор Lemaneb. Файл отдаётся с HopTrip. Подпись с автором, источником и лицензией присутствует в HTML. Для остальных объектов фотографии отсутствуют. [Файл Commons](https://commons.wikimedia.org/wiki/File:The_Colosseum_in_Rome,_Italy.jpg)
+- Порядок работы с источниками сверён с документацией Wikimedia. [Wikidata data access](https://www.wikidata.org/wiki/Wikidata:Data_access), [Wikimedia API access policy](https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy), [Commons reuse](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia)
+
+| Черновик | Мест | Категорий | Источники фактов |
+|---|---:|---:|---|
+| `it/rome` | 5 | 4 | Turismo Roma, Wikidata. |
+| `es/barcelona` | 5 | 3 | Turisme de Barcelona, сайты базилики, Casa Batlló, Palau и кафедрального собора, Wikidata. |
+| `fr/paris` | 5 | 4 | Paris je t’aime, Louvre, Sénat, Centre des monuments nationaux, Wikidata. |
+| `cz/prague` | 5 | 3 | Prague City Tourism, Wikidata. |
+| `pl/krakow` | 5 | 4 | Polska Organizacja Turystyczna, Muzeum Krakowa, Wikidata. |
+
+У каждого объекта своя ссылка на источник координат и описание на PL/EN. В изолированной PostgreSQL 16 применены пять черновиков с точным сопоставлением страны и slug каталога. Живой запрос геопоиска по Риму вернул 12 кандидатов. Проверка 25 точек и фото заняла шесть запросов к Wikimedia. Повторный `refresh` использовал кэш, сохранил те же пять ID редакций и оставил ноль опубликованных указателей. В журнале пять успешных импортов и пять обновлений. Перед публикацией остаётся подтвердить тексты обеих локалей.
+
+Собранный Next.js проверен через существующий `playwright.production.config.ts`. При включённом флаге прошли desktop и mobile с HTML без JavaScript, 320 px, корректными 404, подписью и загрузкой локального JPEG. При выключенном флаге прошли сценарий скрытого Explore и три проверки согласий. Таким образом локальная HTTP-проверка собранной версии, оставшаяся после E1, также выполнена.
+
+### Итог проверок E2
+
+- Полный pytest на изолированной PostgreSQL 16.16 — 1416 пройдено, два предупреждения зависимостей. Ruff и mypy прошли. Тест кэша воспроизводит небольшое расхождение между временем файла и системным временем Windows. После исправления повторён весь набор.
+- Frontend — 423 unit-теста, ESLint, TypeScript в составе production build, шесть Playwright-сценариев с собранным сервером. Локальная проверка deploy-скрипта с имитацией команд прошла под WSL Ubuntu.
+- Код и черновики проверены локально. Публикация реальных гидов и выпуск на сервер требуют отдельного решения после редакционного согласования.

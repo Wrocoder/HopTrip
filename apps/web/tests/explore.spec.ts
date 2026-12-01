@@ -16,6 +16,12 @@ test('Explore flag and published HTML',async({browser,page,request})=>{
   await p.getByLabel('City',{exact:true}).fill('Lodz');await p.getByRole('button',{name:'Search',exact:true}).press('Enter');
   await p.getByRole('link',{name:/Example · Test/}).click();
   await expect(p.locator('main ol li')).toHaveCount(5);
+  const photo=p.locator('main figure').first();
+  await expect(photo.locator('img')).toHaveAttribute('src','/media/explore/rome-colosseum.jpg');
+  await expect(photo.getByRole('link',{name:'CC BY-SA 4.0'})).toHaveAttribute('href','https://creativecommons.org/licenses/by-sa/4.0/');
+  await expect(photo).toContainText('Lemaneb');
+  expect((await request.get('/media/explore/rome-colosseum.jpg')).ok()).toBe(true);
+  await expect(p.locator('main figure')).toHaveCount(1);
   await expect(p.locator('html')).toHaveAttribute('lang','en');
   await expect(p.locator('meta[name=robots]').first()).toHaveAttribute('content',/noindex/);
   expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

@@ -143,7 +143,14 @@ export const getDepartureDeals = (code:string) => getDeals({origin:code});
 export const getDestinationDeals = (slug:string) => getDeals({destination:slug});
 
 export type ExploreCity={id:number;name:string;slug:string;country:string;region:string};
-export type ExplorePlace={id:string;name:string;summary:string;sources:{label:string;url:string}[]};
+export type ExplorePhoto={
+ asset:string;author:string;source:string;license:string;license_url:string;
+ width:number;height:number;changed:'unmodified';
+};
+export type ExplorePlace={
+ id:string;name:string;summary:string;sources:{label:string;url:string}[];
+ photo?:ExplorePhoto|null;
+};
 export type ExploreGuide=ExploreCity & {intro:string;items:ExplorePlace[];reviewed_at:string};
 
 export function getExploreGuide(key:string,locale:'pl'|'en'){

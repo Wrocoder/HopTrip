@@ -155,6 +155,14 @@ export function isExploreCities(v:unknown):v is ExploreCity[]{
 }
 export function isExploreGuide(v:unknown):v is ExploreGuide{
  const source:Check=s=>shape(s,{label:text,url:u=>typeof u==='string'&&u.startsWith('https://')});
- const place:Check=p=>shape(p,{id:text,name:text,summary:text,sources:array(source)});
+ const dimension:Check=v=>integer(v)&&Number(v)>0&&Number(v)<=1200;
+ const photo:Check=v=>shape(v,{
+  asset:exploreCityFields.slug,author:text,
+  source:v=>typeof v==='string'&&v.startsWith('https://commons.wikimedia.org/wiki/File:'),
+  license:text,
+  license_url:v=>typeof v==='string'&&/^https:\/\/creativecommons\.org\/licenses\/(by|by-sa)\/(3\.0|4\.0)\/$/.test(v),
+  width:dimension,height:dimension,changed:oneOf('unmodified'),
+ });
+ const place:Check=p=>shape(p,{id:text,name:text,summary:text,sources:array(source)},{photo:nullable(photo)});
  return shape(v,{...exploreCityFields,intro:text,reviewed_at:timestamp,items:array(place)});
 }

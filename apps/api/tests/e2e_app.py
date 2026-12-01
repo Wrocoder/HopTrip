@@ -751,6 +751,10 @@ if get_settings().explore_enabled:
         seed = GuideSeed.model_validate_json(
             (Path(__file__).parent / "fixtures/explore/example.json").read_bytes()
         )
+        rome = GuideSeed.model_validate_json(
+            (Path(__file__).parents[1] / "app/data/explore/it/rome.json").read_bytes()
+        )
+        seed.items[0].photo = rome.items[0].photo
         revision = load_draft(db, seed, "synthetic")
         for language in ("pl", "en"):
             edit_revision(db, seed.country, seed.slug, revision.id, revision.checksum,
