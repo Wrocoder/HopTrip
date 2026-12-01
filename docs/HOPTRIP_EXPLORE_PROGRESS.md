@@ -1,0 +1,182 @@
+# HopTrip Explore progress
+
+**2026-12-01 · Phase 1 · Локальная реализация и проверка**
+
+Explore fits the current application. The smallest useful first release for development is a PL/EN Rome guide read from the existing PostgreSQL database and rendered by the existing Next.js shell. The main work is establishing what can be published, how a revision stays consistent, and which city a flight link actually selects. A map, import scheduler and public launch can each wait for their own phase.
+
+## Audit scope
+
+Reviewed the [master plan](HOPTRIP_EXPLORE_IMPLEMENTATION_PLAN.md) v1.0, sections 0–19, and the complete [web instructions](../apps/web/AGENTS.md). There is no root `AGENTS.md` in the working tree or in `origin/main`. The web instructions require consulting the installed Next version’s documentation before writing code. For E1 start with `apps/web/node_modules/next/dist/docs/01-app/01-getting-started/03-layouts-and-pages.md` and the installed metadata and not-found references.
+
+Evidence comes from the current Windows working tree. Local HEAD is `d928246`, upstream main is `730b73e`, and the local tree includes extensive pre-existing edits and untracked files, including the Explore plan. Start E1 from a clean branch based on current upstream and carry over the approved plan and progress file explicitly. The baseline below describes the working tree on this date.
+
+## Repository findings and decisions
+
+| Area | Existing implementation | Decision and consequence for Explore |
+|---|---|---|
+| Application boundary | Next.js 16.4.3 App Router, React 19, TypeScript. FastAPI, Pydantic Settings, SQLAlchemy 2, psycopg, Alembic. Compose routes Caddy `/api/*` to the API and pages to web. `apps/api/app/main.py`, `config.py`, `apps/web/src/lib/api.ts`, `docker-compose.yml`, `infrastructure/Caddyfile.domain`. | Add a router under `/api/v1/explore` and server-rendered routes in the web app. Use server-side `HOPTRIP_API_URL` across the existing service boundary. The Next process has no Python service or DB session to call directly. Keep credentials and editorial mutations out of the browser. |
+| Persistence | `models/location.py` has integer-PK Airport, Destination and DestinationAlias. Origin airport IATA and destination slug are unique in their respective tables. Primary destination IATA and coordinates are optional. Aliases identify provider codes by provider/code/kind, with a three-character code. `models/deal.py`, `models/offer.py` and the catalog join flight records to locations. | Give a guide city its own stable ID and optional, verified FK to a destination. An inactive or missing flight destination must not remove its guide. Store localized names/search aliases separately. Use the existing destination’s provider aliases for airport resolution. Neither coordinates of an airport nor an IATA code establish a city boundary. |
+| Editorial and media | `models/editorial.py` has version snapshots, checksums, owner approvals, channel variants and rehearsal records. `src/lib/destination-editorial.ts`, `destination-activities.ts`, `destination-photo-data.json` and `app/components/destination-card.tsx` already support guides, activity links, imagery and credits. | Reuse the snapshot/checksum and attribution patterns. The private channel approval workflow, partner activity IDs and city photos do not establish factual POI identity, per-locale guide approval or rights to a POI photo. Start with credited sources and text. E2 can add photos with a reviewed per-file license. |
+| Flight search | `app/api/catalog.py` serves deals, departures, airports and destinations. `src/lib/search-policy.ts` supplies `searchFilters` and `searchUrl`. The destination filter takes one string. `WAW,WMI` is an origin convention. `src/lib/origin-preference.ts` handles departure preference. | In E4 use `localizedHref(searchUrl("/deals", {destination: verifiedSlug, origin: validOrigin}), locale)`. For separate verified destinations show distinct choices or the primary mapped choice with a label. For an unmapped city provide generic search. Do not invent a destination CSV filter. Keep reverse links out of the compact home cards unless separately designed. Batch published-guide availability for listing pages. |
+| Prices and partners | `app/services/price_lifetime.py` uses windows of 6, 24 or 48 hours according to proximity to departure. `price_freshness.py` also limits display by explicit expiry and departure, and distinguishes observation from fetch time. `affiliate_adapters/stored.py` validates approved stored HTTPS hosts and tracking parameters in the redirect flow. | Keep fares out of revision snapshots. Use the catalog’s existing eligibility and presentation if offers are shown in E4. Use ordinary coordinate links for Google Maps. No E1 change to the stored partner adapter, flight search policy, prices or booking flow is needed. |
+| UI and search | `src/app/layout.tsx` provides fonts, header, navigation, locale provider and consent footer. `globals.css` and the [design system](HOPTRIP_DESIGN_SYSTEM.md) provide spacing, focus and typography. `components/combobox.tsx` supplies keyboard interaction. `lib/destinations.ts` folds accents and explicitly handles ł. `destination-directory.ts` groups active destinations. | Use the page shell, tokens and real links. E1 landing can submit a normal GET form and show a list with JS disabled. E3 can reuse the combobox and add cancellation/debounce. Search published guide cities only. Preserve same-name results and show country/region. |
+| Locale and SEO | Default Polish has no prefix. `src/proxy.ts` derives the shell locale via `pathLocale`. `lib/i18n/routing.ts` defaults unknown paths to Polish only. `components/language-switcher.tsx` uses `pageLocales`. Localized wrappers and `[locale]/[...landing]/page.tsx` already coexist. `src/app/sitemap.ts` builds an explicit inventory, `robots.ts` excludes API and redirects. | Use explicit Explore routes; a new English page alone would get the wrong shell locale. Recognize Explore PL/EN paths in routing. Require both translations reviewed together in the pilot so switcher links are truthful. Hide Explore nav in RU/UK and return 404 on unsupported localized guide URLs. An E4 contextual link may explicitly label the English guide. E1 staging pages use noindex and stay out of the sitemap. E5 must query published locales and meaningful revision dates before enabling indexing. |
+| Jobs | `app/jobs/sync_destinations.py` defaults to dry-run. `services/jobs.py`, `jobs/runner.py` and `models/job.py` provide CLI patterns, PostgreSQL advisory locking, retries and run journals. The main lock serializes the flight pipeline. Event synchronization has a separate worker. | Use a manual, local-input CLI in E1. Publish under a city-scoped DB transaction; do not make editorial changes wait on the global flight ingestion lock. Reuse run reporting in E2 with city, input hash and stage-specific failure data. No additional queue, daemon or database extension is warranted by five pilot guides. |
+| Analytics and consent | `lib/consent.ts` gates analytics and marketing separately, `lib/session.ts` sends first-party events, and the existing page tracker observes navigation. `lib/analytics-context.ts` and `app/schemas/analytics.py` have explicit event/context allowlists. `consent-controls.tsx` can load Travelpayouts Drive after marketing opt-in; `lib/drive-policy.ts` would currently permit a new Explore route. | Add Explore to the managed-page exclusion in E1 and test navigation into it with marketing accepted. Keep official and map links editorial. Reuse the existing page tracker. In E5 extend both event contracts and page-type classification; count matches and stable IDs, omit query text, deduplicate on navigation, test denial and withdrawal. Existing consent controls alone do not establish eligibility to serve ads. |
+| HTTP and operations | The typed web client validates JSON, uses an 8s timeout and requests `no-store`. `app/security.py` adds `no-store`, limits POST/PATCH and `/go/`, and does not rate-limit ordinary search GETs. `.github/workflows/ci.yml` runs API checks with PG16 and the web unit/lint/build pipeline. `extended.yml` covers broader browser/rehearsal checks. `scripts/deploy-production.sh` preserves prior images/static files, backs up DB and verifies health. | Start with bounded, indexed reads. Introduce ETags/cache and a scoped public-search rate limit only with defined behavior and tests, before public launch. No current GET quota should be claimed. Use existing Compose services, CI, backup and rollback. A guide rollback moves its publication pointer. An application rollback can leave additive tables in place. |
+
+Paths abbreviated to `app/...` in the backend are under `apps/api`; web `src/...` paths are under `apps/web`. See also [architecture](architecture.md), [local development](local-development.md), and [deployment](branches-and-deployment.md).
+
+### Pilot city mapping evidence
+
+The [catalog manifest](../apps/api/app/data/destinations.json) and [sync service](../apps/api/app/services/destinations.py) provide these candidate links. Resolve each by exact slug and country in the target database; numeric IDs vary by environment. Sync preserves existing primary IATA and manual mappings and checks conflicts. For example, migration 0008 seeded Rome with FCO, while the manifest uses ROM as the city code. Preserve both interpretations in their proper fields.
+
+| Guide key | Flight destination slug | Manifest city code | Manifest airports |
+|---|---|---|---|
+| it/rome | rome | ROM | FCO, CIA |
+| es/barcelona | barcelona | BCN | BCN |
+| fr/paris | paris | PAR | CDG, ORY, BVA |
+| cz/prague | prague | PRG | PRG |
+| pl/krakow | krakow | KRK | KRK |
+
+These are source-controlled flight mappings. City QIDs, bounds, coordinates, POI facts, content rights and approvals still require independent verification. In particular, keep the transfer context for outlying airports such as BVA. A reviewed destination FK per city covers these five candidates. Defer a general many-to-many link table until a reviewed city actually maps to multiple HopTrip destination rows.
+
+## Baseline before implementation
+
+Windows, Python 3.12.10 from the configured project SDK, Node 24.13.0 locally. CI uses Node 22. Commands below use the repo root unless a directory is indicated.
+
+| Executed check | Result |
+|---|---|
+| `python -m pytest -q -m "not postgres"` | 1,382 passed, 20 PostgreSQL tests deselected, 2 dependency deprecation warnings, 65.80 s. SQLite fixture coverage. |
+| `python -m ruff check apps/api`; `python -m mypy` | Both passed. Mypy checked 128 source files. |
+| `python -m alembic heads` in `apps/api` | Single head `0021_telegram_alerts`. The two historical 0016 branches already merge at 0017. This command inspects the graph only. |
+| `npm run test:unit`, `npm run typecheck`, `npm run lint` in `apps/web` | 423/423 tests passed. Type generation, TypeScript and ESLint passed. |
+| `npm run build` in `apps/web` | Production build passed on retry, including generation of 61/61 static pages. The first invocation stopped at the same Next CLI dependency advisory seen during browser startup. Dependency maintenance remains separate from Explore. |
+| `playwright test consent.spec.ts --project=desktop` in `apps/web` | 3/3 passed on retry with local Chrome and the repo fixture API. First attempt got connection refused after the Next dev process stopped for its dependency advisory. No dependency change was made. |
+
+The local PG16 Compose engine was unavailable and the configured test port 55432 had no listener. No production DB or shared local DB was used. A clean/persisted-data migration rehearsal, concurrent publication, full browser regression and field performance remain E1 or later release checks. As a separate reference, the [upstream checks for 730b73e](https://github.com/Wrocoder/HopTrip/actions/runs/46679288464) passed for the preceding deployed commit.
+
+**Performance reference.** Started the existing local `apps/api/tests/e2e_app.py` fixture through FastAPI TestClient with `HOPTRIP_E2E=1` and `PYTHONPATH` including `apps/api` and `apps/api/tests`. For each URL, issued one warm-up and 30 sequential successful requests, measured wall time with `perf_counter`, then took the median and the 29th sorted observation for p95. Closed the client and disposed the fixture engine. Results from the clean run:
+
+| Existing endpoint | Rows | p50 | p95 |
+|---|---:|---:|---:|
+| `GET /api/v1/destinations` | 3 | 3.91 ms | 4.88 ms |
+| `GET /api/v1/deals?limit=12` | 12 | 24.99 ms | 27.63 ms |
+
+This measures in-process API/SQLite work. A preliminary run under concurrent checks had a Windows SQLite cleanup warning and higher timings. For E1 repeat the same harness, add a populated guide and measure query count; before launch, repeat on PG16 against a running server under documented load and measure mobile rendering. No Explore latency or field CWV exists yet.
+
+## Phase 1 proposal for approval
+
+**Acceptance journey.** On an explicitly enabled development instance, open `/en/explore`, search “Rzym”, follow the Rome link and read an ordered list and source links with JavaScript off. Check the same revision in Polish. Before approval the real draft yields a public 404. Turning the feature off removes both read routes and navigation. The normal home, deals and destination journeys continue to work.
+
+| Task | Proposed change set and contract | Evidence required to finish |
+|---|---|---|
+| E1.1 | Add default-off server setting in `apps/api/app/config.py`, document dev flag(s) in `.env.example`, pass the feature state to web on the server. Keep indexing off throughout E1. Proposed new files `apps/api/app/models/explore.py` and `apps/api/alembic/versions/0022_explore_guides.py`; register models in `app/models/__init__.py`. Recheck current migration head before assigning the revision. | Model metadata and Alembic agree; migration runs on empty and populated isolated PG16 DBs; existing flight IDs, aliases, visibility and row counts survive. Flag-off needs no credentials or UI fetches. |
+| E1.2 | Add `apps/api/app/schemas/explore.py`, `services/explore.py`, `api/explore.py` and `jobs/explore.py`; register the router in `app/main.py`. Expose bounded published-only search and guide reads. Implement validate/load-draft/review/publish/rollback CLI using local input, dry-run by default, explicit apply, operator identity and expected revision. | Test empty search, diacritics, ambiguity, literal wildcard characters, invalid parameters, unpublished, database unavailable, idempotent retries, cross-city and stale-revision rejection, concurrent pointer changes and rollback. Public GETs make no provider calls. |
+| E1.3 | Add synthetic fixtures under `apps/api/tests/fixtures/explore/`; keep the independently researched Rome seed in `apps/api/app/data/explore/it/rome.json`. Store source URLs, dates, stable POI references, verified coordinates/scope and original PL/EN copy. Reviewers approve the exact snapshot; fixture names and approvals stay in tests. | A real draft has 5–10 eligible places before approval; rendered count matches the actual list. Missing rights omit the photo; uncertain admission remains unknown. Record named reviewer, locale and source evidence. Review may leave Rome in draft. A synthetic pass cannot close the real-guide gate. |
+| E1.4 | Add `apps/web/src/app/explore/page.tsx`, `explore/[country]/[slug]/page.tsx` and corresponding `app/[locale]/explore/` wrappers. Share rendering and copy under `app/components/explore-guide.tsx` and `lib/i18n/explore-copy.ts`. Extend `lib/api.ts` and `lib/api-contract.ts` with typed reads. Adjust `lib/i18n/routing.ts`, `app/layout.tsx`, `components/site-nav.tsx` and `lib/drive-policy.ts` where needed. | Initial HTML contains localized H1, review date, ordered POIs and sources; landing offers ordinary links. No horizontal overflow at 320px. Verify shell language, canonical URLs, PL/EN switcher, unsupported locale 404, and noindex on both pages. Omit a country breadcrumb link until there is a real country page. |
+| E1.5 | Add targeted `apps/api/tests/test_explore.py`, PostgreSQL cases alongside `test_postgres.py`, and `apps/web/tests/explore.spec.ts`. Extend the local E2E fixture, consent and routing checks as needed. Keep production configuration outside the change set. | Exercise flags off/on, wrong slugs, locale parity, empty/error states, keyboard and JS-off navigation, no Drive/ads even with marketing opt-in on Explore. Run E0 baselines, PG16 migration rehearsal, full CI and core route smoke. Record actual commands/results and stop at the owner gate. |
+
+### Data and publication contract
+
+1. Use integer PKs, UTC timestamps, ISO country code plus stable slug uniqueness, optional unique non-null QID, and city aliases indexed by normalized name. Alias uniqueness is per city and locale; different cities can share an alias. Enforce lat/lon checks and reject out-of-scope coordinates at editorial validation. Add an optional FK to `destinations.id` with deletion protection and no writes to core location tables.
+2. Keep stable POI identity and source references. For E1, a revision can own immutable ranked item snapshots including verified coordinates, names, original descriptions, category and sources in both locales. A unique `(revision_id, rank)` and `(revision_id, attraction_id)`, a 1–10 rank check and publication-time validation of contiguous ranks prevent contradictory lists. Snapshot all displayed fields, including city title/intro and credits. Later normalization of photos/translations can preserve this read contract. Mutable POI translations joined at render time would change old publications.
+3. Keep a single current revision per city. Use a same-city foreign key constraint for the pointer (or a dedicated current-publication table with a composite FK), serialize changes on the city row, compare the expected current revision, then update the pointer and audit event in one transaction. Repeating an identical applied operation returns its result. Archive the superseded revision and allow rollback only to an earlier approved, previously published snapshot for that city. Keep actor, old/new revision, checksum and time. Hash duplicate draft input plus schema/content version. A failed operation leaves the prior publication readable.
+4. Recommend joint PL/EN publication for the pilot. Review each locale separately against the content hash; any edit creates a new revision requiring review. Public reads select through the pointer and return only the approved localized snapshot. Joint publication fits the current path-based switcher. If independent locale launch is required, use locale-specific pointers, available-locale metadata and a guide-aware switcher before exposing the first guide.
+5. Implement `GET /api/v1/explore/cities?q=…&locale=…&limit=…` and `GET /api/v1/explore/cities/{country}/{slug}?locale=…`. Limit query to 100 characters and results to 20 (default 8). Normalize whitespace, Unicode, case and accents including ł; order exact before prefix matches and break ties by country, region and stable ID. A bounded published list can serve the single-city landing. Empty matches return 200 with an empty list; malformed query returns 422; missing/draft/disabled guide returns 404; database outage returns 503 from the API. Preserve that distinction in the web client. Test actual HTTP status before streaming a missing page. Do not silently convert an API failure into an empty guide or permanent 404.
+
+### Deferred decisions and risks
+
+| Decision | Recommendation | Gate |
+|---|---|---|
+| Product scope | Approve PL/EN, stable country/slug routes, single verified flight destination per pilot city and Rome first. Choose a reviewer responsible for factual and language sign-off. | Before E1 publication in development/staging. Independent-language publication would alter the schema and switcher design. |
+| Data suppliers | Start with manually verified original text, Wikidata identifiers/structured facts and official sources. Evaluate Commons per file in E2. Store provenance and change dates; prevent unsafe redirects and private-address fetches in any later importer. | Before enabling automated import, verify actual terms, request limits, identity and attribution requirements against the providers linked in master plan §19. E0 approves no provider terms or spend. |
+| Map and paid features | E3 shortlist is Leaflet with a licensed commercial raster tile service (evaluate MapTiler Cloud), plus standard external Google Maps coordinate URLs. MapLibre is an alternative if vector tiles become required. Confirm quotas, commercial entitlement, attribution, allowed caching and hard spend controls before choosing. Keep list usable on provider failure. | Owner selects provider/budget in E3. Paid enrichment, AdSense, CMP assessment and commercial placements have separate gates. E1 requires no tiles, keys, paid API, Redis, PostGIS or LLM. |
+| Search abuse and SEO | Add a bounded GET protection strategy with realistic proxy identity before opening autocomplete. Keep query pages noindex. Add sitemap entries and reciprocal alternates only for actual published, indexable locales, with meaningful revision lastmod. Plan how the sitemap recovers from API outage without dropping existing entries. | E3–E5, with a staging test of disabled, absent, failed and restored publication. Reuse the current contact route for corrections. |
+| Release | Stage with feature disabled by default; enable only in an isolated environment with reviewed content. Preserve prior source, images, DB backup and published pointer. Roll back content by pointer, and code through the existing release procedure. | E5 owner sign-off before production; subsequent public releases require live checks of status, HTML, sitemap and core journeys. |
+
+## Task ledger
+
+Status vocabulary is `TODO`, `IN_PROGRESS`, `DONE` and `BLOCKED`. E0 closes the discovery gate. E2–E8 remain proposals. Future updates should attach files, commands/results and unresolved decisions to the affected ID before advancing its status.
+
+| Task | Status | Evidence or next deliverable |
+|---|---|---|
+| E0.1 | DONE | Repository findings and pilot mapping table above. |
+| E0.2 | DONE | Executed baseline and performance reference above; PG16 rehearsal remains an E1 acceptance check. |
+| E0.3 | DONE | Proposed schema, read contract, publication workflow, provider shortlist and explicit owner gates. |
+| E0.4 | DONE | This progress ledger and E1 implementation/test proposal. |
+| E1.1 | DONE | Флаг для API и web. Аддитивная миграция 0022 на PostgreSQL 16, контрольная сумма существующих направлений совпала. |
+| E1.2 | DONE | Поиск, публичное чтение, CLI, отдельные согласования языков и атомарная смена редакции. Проверена гонка двух издателей на PostgreSQL. |
+| E1.3 | DONE | Тестовый город отделён от черновика Rome. Проверены пять источников и координаты. Публикация реального гида ожидает редактора PL/EN. |
+| E1.4 | DONE | SSR, форма GET, поиск по алиасам, список, источники, дата проверки и переключение PL/EN. Браузерный сценарий работает без JS. |
+| E1.5 | DONE | Локальные проверки CI, PostgreSQL 16, браузерные маршруты с флагом в обоих состояниях и JS-off. Результаты ниже. |
+| E2.1 | TODO | Bounded source adapters, caching and run records. |
+| E2.2 | TODO | Geographic validation, deduplication, ranking and overrides. |
+| E2.3 | TODO | Per-file Commons rights and image credits. |
+| E2.4 | TODO | Optional enrichment, output validation and budgets; retain manual path. |
+| E2.5 | TODO | Import, refresh, review and QA export with failure tests. |
+| E2.6 | TODO | Five pilot drafts and editorial review. |
+| E3.1 | TODO | Accessible suggestions, aliases, ambiguity and empty results. |
+| E3.2 | TODO | Responsive map/list selection and provider fallback. |
+| E3.3 | TODO | Coordinate links and scoped category controls. |
+| E3.4 | TODO | Locale, accessibility and performance verification. |
+| E4.1 | TODO | Validate flight mappings against target data and adapt search URLs. |
+| E4.2 | TODO | Guide-to-flight CTA and optional bounded offers. |
+| E4.3 | TODO | Reverse links and approved site navigation. |
+| E4.4 | TODO | Multi-airport, expiry, filter and latency regressions. |
+| E5.1 | TODO | Metadata, real HTTP statuses, structured data and sitemap. |
+| E5.2 | TODO | Methodology, credits, consent-aware events and monitoring. |
+| E5.3 | TODO | Security, performance, accessibility and core regression suite. |
+| E5.4 | TODO | Owner review in staging, including rollback rehearsal. |
+| E5.5 | TODO | Owner-authorized production release and postflight. |
+| E6.1 | TODO | Choose expansion cities from measured demand and verified IDs. |
+| E6.2 | TODO | Import and review in small batches. |
+| E6.3 | TODO | Publish approved batches and measure coverage, use and costs. |
+| E6.4 | TODO | Refresh cadence and separately reviewed RU/UK content. |
+| E7.1 | TODO | Validate account approvals, privacy/CMP and publisher setup. |
+| E7.2 | TODO | Consent-aware ad slots and kill switch in test environment. |
+| E7.3 | TODO | Obtain approval before activation; measure layout and revenue. |
+| E7.4 | TODO | Approved tour partner with disclosures and separate tracking. |
+| E8.1 | TODO | Verified free/category filters and duplicate-page controls. |
+| E8.2 | TODO | Curated routes with defensible time/distance estimates. |
+| E8.3 | TODO | Moderated, limited city requests. |
+| E8.4 | TODO | Saved-trip and budget integration. |
+| E8.5 | TODO | Evaluate extensions against observed demand. |
+
+## E1. Локальная эксплуатация
+
+Реализация находится в ветке `feature/explore-e1`, созданной от `730b73e`. Публичный API использует маршруты `/api/v1/explore/cities` и `/api/v1/explore/cities/{country}/{slug}`. Алиасы входят в редакцию, поэтому работа над новым черновиком не меняет текущую выдачу. Порядок элементов задаёт редактор. Общая таблица указателей и составной внешний ключ обеспечивают принадлежность опубликованной редакции городу. История смен и отдельные записи проверки PL/EN сохраняют оператора и время. Архивная редакция определяется историей публикаций.
+
+Для разработки запустите обычные API и web с `EXPLORE_ENABLED=true` в окружении **обоих процессов**. В случае локального Compose передайте флаг обоим сервисам через локальный override. По умолчанию флаг выключен. Для сервера web используйте обычный `HOPTRIP_API_URL`. Маршруты PL и EN исключены из sitemap и возвращают noindex. Каталог открывается по `/explore` и `/en/explore`. Обёртки App Router с необязательным сегментом используют общую проверку допустимого пути, включая число сегментов и язык.
+
+Команды из `apps/api` для явно выбранной **базы разработки**:
+
+```sh
+python -m alembic upgrade head
+python -m app.jobs.explore validate app/data/explore/it/rome.json
+python -m app.jobs.explore load-draft app/data/explore/it/rome.json --actor editor --apply
+```
+
+Команда загрузки выводит ID редакции и checksum. Параметр `--apply` записывает результат, без него CLI откатывает транзакцию. Для реального гида ответственные редакторы сначала сверяют порядок, тексты, географию и ссылки. Ниже переменные обозначают **фактические** значения из вывода CLI. Значение expected равно 0 только для первой публикации.
+
+```sh
+python -m app.jobs.explore review it rome "$REV" --checksum "$HASH" --actor "$PL_REVIEWER" --locale pl --apply
+python -m app.jobs.explore review it rome "$REV" --checksum "$HASH" --actor "$EN_REVIEWER" --locale en --apply
+python -m app.jobs.explore publish it rome "$REV" --checksum "$HASH" --expected "$CURRENT" --actor "$PUBLISHER" --apply
+python -m app.jobs.explore rollback it rome "$PREVIOUS" --checksum "$PREVIOUS_HASH" --expected "$CURRENT" --actor "$PUBLISHER" --apply
+```
+
+В черновике Рима каждый из пяти объектов содержит исходную ссылку Turismo Roma, дату сверки, координаты с соответствующей страницы и собственные тексты PL/EN. Границы в seed описывают область этой подборки. Фотографии и цены билетов не использованы. Числовые ID направлений определяются при загрузке, по стране и slug. В базе проверки черновик Рима остался недоступен для публичного чтения на обоих языках. Для воспроизведения публикации без редактора используйте только синтетический fixture в изолированных тестах.
+
+### Проверки E1, 2026-12-01
+
+| Проверка | Результат |
+|---|---|
+| Полный `python -m pytest -q`, локальная изолированная PostgreSQL 16.16 | 1406 passed, 2 предупреждения зависимостей. Первый прогон обнаружил два теста со старым ожидаемым head; обновлены обе проверки миграции, затем повторён весь набор. |
+| Миграции и SQLAlchemy | Развёрнута пустая БД до head; отдельно пройден путь до 0021 и далее 0022 с ранее созданным каталогом. Совпала контрольная сумма строк destinations до и после. Сравнение семи таблиц Explore с ORM не обнаружило расхождений. |
+| Инварианты приложения | Две конкурирующие публикации под блокировкой города, повтор одинаковой операции, запрет публикации без двух согласований, откат, несовпадение города, старый expected, неизменность выдачи при редактировании, одинаковые названия, диакритика, SQL wildcard, ошибка БД 503. Проверены реальные команды CLI на локальном PostgreSQL с тестовым городом. |
+| Проверки кода | Ruff и mypy прошли. Web unit 423/423, ESLint, TypeScript и production build прошли. Локально выполнены шаги обязательного CI, включая тест deploy-скрипта с имитацией команд под WSL Ubuntu. Git Bash не предоставлял flock. |
+| Браузер | Playwright с локальным Chrome: Explore PL/EN без JavaScript, 320 px, поиск с клавиатуры, переход, noindex, 404, выключенный раздел, отсутствие Drive при marketing opt-in. Consent 3/3. Основные переходы PL/EN/RU/UK проверены. Украинский сценарий потребовал повтора после таймаута; повтор прошёл на desktop и mobile. Next dev при первом старте остановился на уведомлении о зависимости и успешно запустился повторно. |
+| Производительность | Тот же локальный TestClient/SQLite, прогрев + 30 последовательных запросов после завершения других тестов. Направления p50/p95 3,87/4,75 мс, перелёты 23,52/25,96 мс, опубликованный гид с пятью объектами 4,65/5,88 мс и ровно два SQL-запроса за чтение. |
+ 
+Браузерный прогон работал через Next dev. Дополнительный запуск собранного сервера командой next start для HTTP smoke был отклонён автоматической проверкой команд среды. Production build подтверждён отдельно. Удалённый CI и выкладка не запускались. Следующий редакционный шаг — проверка и отдельное одобрение реального черновика PL и EN.

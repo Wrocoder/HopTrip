@@ -1,0 +1,10 @@
+.guide {
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+.guide ol { padding-inline-start: 2rem; }
+.guide li { padding-block: var(--space-4); border-bottom: 1px solid var(--border); }
+.guide li::marker { font-weight: 700; }
+.search { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.search label { display: grid; gap: var(--space-1); max-width: 100%; }
+.search input { max-width: 100%; }

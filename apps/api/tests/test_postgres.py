@@ -209,7 +209,7 @@ def test_migration_head():
     with create_engine(url).connect() as db:
         assert (
             db.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0021_telegram_alerts"
+            == "0022_explore_guides"
         )
 
 
@@ -589,7 +589,7 @@ def test_editor_upgrade_preserves_existing_catalogue():
                 else:
                     assert db.scalar(text("SELECT name FROM data_providers "
                                           "WHERE code='editor-upgrade-sentinel'")) == "Existing catalogue"
-                    assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0021_telegram_alerts"
+                    assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0022_explore_guides"
                     assert db.scalar(text("SELECT variants FROM editorial_revisions")) == {"telegram": "Existing text"}
                     assert db.scalar(text("SELECT checksum FROM editorial_approvals")) == "a" * 64
                     assert db.scalar(text("SELECT count(*) FROM editorial_rehearsals")) == 0
@@ -663,3 +663,39 @@ def test_rehearsal_concurrent_scheduling_is_idempotent(pg_factory):
         assert len({f.result(timeout=20) for f in futures}) == 1
     with factory() as db:
         assert len(list(db.scalars(select(EditorialRehearsal)))) == 1
+
+
+def test_explore_concurrent_publish_has_one_winner(pg_factory):
+    from pathlib import Path
+    from threading import Barrier
+
+    from app.schemas.explore import GuideSeed
+    from app.services.explore import edit_revision, load_draft
+
+    factory, _ = pg_factory
+    seed = GuideSeed.model_validate_json(
+        (Path(__file__).parent / "fixtures/explore/example.json").read_bytes()
+    )
+    candidates = []
+    with factory.begin() as db:
+        for name in ("First", "Second"):
+            seed.translations.en.name = name
+            rev = load_draft(db, seed, "fixture")
+            for locale in ("en", "pl"):
+                edit_revision(db, "it", "example", rev.id, rev.checksum, "fixture",
+                              "review", locale=locale)
+            candidates.append((rev.id, rev.checksum))
+    barrier = Barrier(2)
+
+    def publish(candidate):
+        with factory.begin() as db:
+            barrier.wait(timeout=10)
+            try:
+                edit_revision(db, "it", "example", *candidate, "fixture", "publish", expected=0)
+            except ValueError as exc:
+                assert "Current revision changed" in str(exc)
+                return False
+            return True
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(publish, candidates)) == [False, True]

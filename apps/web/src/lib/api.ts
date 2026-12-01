@@ -4,7 +4,7 @@ import type {ConnectionAssessment} from './connections';
 import type {TripQuality} from './trip-quality';
 import type {DestinationTime} from './destination-time';
 import type {AirportContext} from './airport-context';
-import {isAirports,isAlertStatus,isDeal,isDealResults,isDeals,isDestinations} from './api-contract';
+import {isExploreGuide,isExploreCities,isAirports,isAlertStatus,isDeal,isDealResults,isDeals,isDestinations} from './api-contract';
 
 export type Component = {id:number; component_type:string; price_pln:string|null; available:boolean; reason:string; redirect_path:string|null; partner_name?:string|null};
 export type ScoreExplanation = {
@@ -141,3 +141,14 @@ export const alertsEnabled = async () => (await alertStatus()).enabled;
 export const getDestinations = () => getJson("/api/v1/destinations",isDestinations);
 export const getDepartureDeals = (code:string) => getDeals({origin:code});
 export const getDestinationDeals = (slug:string) => getDeals({destination:slug});
+
+export type ExploreCity={id:number;name:string;slug:string;country:string;region:string};
+export type ExplorePlace={id:string;name:string;summary:string;sources:{label:string;url:string}[]};
+export type ExploreGuide=ExploreCity & {intro:string;items:ExplorePlace[];reviewed_at:string};
+
+export function getExploreGuide(key:string,locale:'pl'|'en'){
+ return getJson('/api/v1/explore/cities/'+key+'?locale='+locale,isExploreGuide);
+}
+export function searchExploreCities(q:string,locale:'pl'|'en'){
+ return getJson('/api/v1/explore/cities?'+new URLSearchParams({locale,q}),isExploreCities);
+}

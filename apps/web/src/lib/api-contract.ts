@@ -1,4 +1,4 @@
-import type {Airport,Deal,DealResults,Destination} from './api';
+import type {Airport,Deal,DealResults,Destination,ExploreCity,ExploreGuide} from './api';
 import type {EventFlightFit} from './event-flight-fit';
 import {validCalendarDate} from './calendar-date.ts';
 import {isAirportContext,type AirportContext} from './airport-context.ts';
@@ -144,3 +144,17 @@ export function isAlertReply(path:string,v:unknown):boolean{
  })&&Number(x.duration_min)<=Number(x.duration_max)&&Number(x.duration_max)<=365&&!(typeof x.departure_from==='string'&&typeof x.departure_to==='string'&&x.departure_from>x.departure_to)});
 }
 
+
+const exploreCityFields = {
+ id:integer,name:text,region:text,
+ country:(v:unknown)=>typeof v==='string'&&/^[a-z]{2}$/.test(v),
+ slug:(v:unknown)=>typeof v==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v)
+};
+export function isExploreCities(v:unknown):v is ExploreCity[]{
+ return Array.isArray(v)&&v.every(item=>shape(item,exploreCityFields));
+}
+export function isExploreGuide(v:unknown):v is ExploreGuide{
+ const source:Check=s=>shape(s,{label:text,url:u=>typeof u==='string'&&u.startsWith('https://')});
+ const place:Check=p=>shape(p,{id:text,name:text,summary:text,sources:array(source)});
+ return shape(v,{...exploreCityFields,intro:text,reviewed_at:timestamp,items:array(place)});
+}

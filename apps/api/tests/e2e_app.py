@@ -740,3 +740,21 @@ from destination_image_browser_fixtures import install_destination_image_fixture
 
 install_destination_recovery_fixture(app, engine)
 install_destination_image_fixture(app)
+
+if get_settings().explore_enabled:
+    from pathlib import Path
+
+    from app.schemas.explore import GuideSeed
+    from app.services.explore import edit_revision, load_draft
+
+    with Session(engine) as db:
+        seed = GuideSeed.model_validate_json(
+            (Path(__file__).parent / "fixtures/explore/example.json").read_bytes()
+        )
+        revision = load_draft(db, seed, "synthetic")
+        for language in ("pl", "en"):
+            edit_revision(db, seed.country, seed.slug, revision.id, revision.checksum,
+                          "synthetic", "review", locale=language)
+        edit_revision(db, seed.country, seed.slug, revision.id, revision.checksum,
+                      "synthetic", "publish", expected=0)
+        db.commit()

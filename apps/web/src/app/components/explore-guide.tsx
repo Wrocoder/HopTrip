@@ -1,0 +1,45 @@
+import styles from './explore.module.css';
+import type {Metadata} from 'next';
+import {cache} from 'react';
+import {notFound} from 'next/navigation';
+import {ApiError,getExploreGuide,searchExploreCities} from '../../lib/api';
+import {localizedHref,languageAlternates} from '../../lib/i18n/routing';
+
+type Locale='pl'|'en';
+const copy={
+ pl:{title:'Przewodniki po miastach',city:'Miasto',search:'Szukaj',empty:'Brak przewodnika dla tego miasta.',back:'Wszystkie przewodniki',date:'Data weryfikacji',places:'Miejsca do zobaczenia',flights:'Szukaj lotów'},
+ en:{title:'City guides',city:'City',search:'Search',empty:'No guide found for this city.',back:'All city guides',date:'Reviewed',places:'Places to see',flights:'Search flights'}
+};
+export type ExploreParams={locale?:string;city?:string[]};
+function route(params:ExploreParams) {
+ const locale=params.locale??'pl', parts=params.city??[];
+ if(process.env.EXPLORE_ENABLED!=='true'||(locale!=='pl'&&locale!=='en')||params.locale==='pl')notFound();
+ if(parts.length && (parts.length!==2||!/^[a-z]{2}$/.test(parts[0])||parts[1].length>100||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(parts[1])))notFound();
+ return {locale:locale as Locale,key:parts.join('/'),path:['/explore',...parts].join('/')};
+}
+const readGuide=cache(async(key:string,locale:Locale)=>{
+ try{return await getExploreGuide(key,locale);}
+ catch(e){if(e instanceof ApiError&&e.status===404)notFound();throw e;}
+});
+export async function exploreMetadata({params}:{params:Promise<ExploreParams>}):Promise<Metadata>{
+ const {key,path,locale}=route(await params);
+ const title=key?(await readGuide(key,locale)).name+' · '+copy[locale].places:copy[locale].title;
+ return {title,robots:{index:false,follow:false},alternates:{canonical:localizedHref(path,locale),languages:languageAlternates(path,['pl','en'])}};
+}
+export async function ExplorePage({params,searchParams}:{params:Promise<ExploreParams>;searchParams:Promise<{q?:string|string[]}>}){
+ const {locale,key,path}=route(await params),t=copy[locale];
+ if(key){
+  const g=await readGuide(key,locale);
+  return <main className="page-shell"><article className={styles.guide}><a href={localizedHref('/explore',locale)}>{t.back}</a>
+   <h1>{g.name} · {t.places} ({g.items.length})</h1><p>{g.intro}</p>
+   <p>{t.date}: <time dateTime={g.reviewed_at}>{new Intl.DateTimeFormat(locale,{dateStyle:'long',timeZone:'UTC'}).format(new Date(g.reviewed_at))}</time></p>
+   <ol>{g.items.map(p=><li key={p.id}><h2>{p.name}</h2><p>{p.summary}</p>{p.sources.map(s=><a key={s.url} href={s.url}>{s.label} · {p.name}</a>)}</li>)}</ol>
+  </article></main>;
+ }
+ const raw=(await searchParams).q,q=typeof raw==='string'?raw.trim().slice(0,100):'';
+ const cities=await searchExploreCities(q,locale);
+ return <main className="page-shell"><h1>{t.title}</h1>
+  <form className={styles.search} method="get" action={localizedHref(path,locale)}><label>{t.city} <input name="q" maxLength={100} defaultValue={q}/></label> <button type="submit">{t.search}</button></form>
+  {cities.length?<ul>{cities.map(c=><li key={c.id}><a href={localizedHref('/explore/'+c.country+'/'+c.slug,locale)}>{c.name} · {c.region}, {c.country.toUpperCase()}</a></li>)}</ul>:<p>{t.empty} <a href={localizedHref('/deals',locale)}>{t.flights}</a></p>}
+ </main>;
+}
