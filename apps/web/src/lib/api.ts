@@ -148,7 +148,8 @@ export type ExplorePhoto={
  width:number;height:number;changed:'unmodified';
 };
 export type ExplorePlace={
- id:string;name:string;summary:string;sources:{label:string;url:string}[];
+ id:string;name:string;summary:string;rank:number;latitude:number;longitude:number;
+ sources:{label:string;url:string}[];
  photo?:ExplorePhoto|null;
 };
 export type ExploreGuide=ExploreCity & {intro:string;items:ExplorePlace[];reviewed_at:string};

@@ -1,6 +1,6 @@
 # HopTrip Explore progress
 
-**2026-12-01 · Phase 2 · Импорт и редакционные черновики**
+**2026-12-01 · Phase 3 · Карта и поиск городов**
 
 Explore fits the current application. The smallest useful first release for development is a PL/EN Rome guide read from the existing PostgreSQL database and rendered by the existing Next.js shell. The main work is establishing what can be published, how a revision stays consistent, and which city a flight link actually selects. A map, import scheduler and public launch can each wait for their own phase.
 
@@ -97,7 +97,7 @@ This measures in-process API/SQLite work. A preliminary run under concurrent che
 
 ## Task ledger
 
-Status vocabulary is `TODO`, `IN_PROGRESS`, `DONE` and `BLOCKED`. E0 closes the discovery gate. E3–E8 remain proposals. Future updates should attach files, commands/results and unresolved decisions to the affected ID before advancing its status.
+Status vocabulary is `TODO`, `IN_PROGRESS`, `DONE` and `BLOCKED`. E0 closes the discovery gate. E4–E8 remain proposals. Future updates should attach files, commands/results and unresolved decisions to the affected ID before advancing its status.
 
 | Task | Status | Evidence or next deliverable |
 |---|---|---|
@@ -116,10 +116,10 @@ Status vocabulary is `TODO`, `IN_PROGRESS`, `DONE` and `BLOCKED`. E0 closes the 
 | E2.4 | DONE | Ручной путь и опциональный импорт структурированных правок из файла. Внешний LLM и платный бюджет отложены. |
 | E2.5 | DONE | CLI import, refresh, qa-report, review и тесты с ошибками источников, повторами и восстановлением журнала. |
 | E2.6 | DONE | Пять черновиков, 25 мест, источники и координаты проверены. Согласование текстов PL/EN остаётся редакционным шагом перед публикацией. |
-| E3.1 | TODO | Accessible suggestions, aliases, ambiguity and empty results. |
-| E3.2 | TODO | Responsive map/list selection and provider fallback. |
-| E3.3 | TODO | Coordinate links and scoped category controls. |
-| E3.4 | TODO | Locale, accessibility and performance verification. |
+| E3.1 | DONE | Подсказки на PL/EN, локальные алиасы, страна и регион, клавиатура, отмена старых запросов, пустая выдача. |
+| E3.2 | DONE | Leaflet, выбор в обе стороны, адаптивное расположение и отказ слоя проверены на тестовых тайлах. |
+| E3.3 | DONE | Ссылки Google Maps с координатами; фильтры по категориям остаются в E8.1. |
+| E3.4 | DONE | PL/EN, 404 для RU/UK, 320/1280 px, Axe, сборка и измерение размера отложенного модуля. |
 | E4.1 | TODO | Validate flight mappings against target data and adapt search URLs. |
 | E4.2 | TODO | Guide-to-flight CTA and optional bounded offers. |
 | E4.3 | TODO | Reverse links and approved site navigation. |
@@ -218,3 +218,22 @@ python -m app.jobs.explore refresh app/data/explore/it/rome.json --actor editor 
 - Полный pytest на изолированной PostgreSQL 16.16 — 1416 пройдено, два предупреждения зависимостей. Ruff и mypy прошли. Тест кэша воспроизводит небольшое расхождение между временем файла и системным временем Windows. После исправления повторён весь набор.
 - Frontend — 423 unit-теста, ESLint, TypeScript в составе production build, шесть Playwright-сценариев с собранным сервером. Локальная проверка deploy-скрипта с имитацией команд прошла под WSL Ubuntu.
 - Код и черновики проверены локально. Публикация реальных гидов и выпуск на сервер требуют отдельного решения после редакционного согласования.
+
+## E3. Подсказки и карта
+
+**Готово.** Подсказки используют существующий API опубликованных гидов и общий компонент combobox. Начало поиска отложено на 300 мс. Смена текста или потеря фокуса отменяют запрос. У одноимённых городов показаны страна и регион. Работают стрелки, Enter и Escape. Серверная форма и список остаются доступны без JavaScript. На PL/EN используются соответствующие подписи и URL. Страницы Explore на RU/UK возвращают 404.
+
+**Карта.** Leaflet 1.9.4 загружается по действию пользователя. На широком экране карта закрепляется рядом со списком, на узком располагается над ним. Номер связан с порядком в редакции. Нажатие на маркер выделяет карточку, а кнопка карточки выбирает маркер. При отказе слоя сохраняются HTML-список, источники и ссылки Google Maps с проверенными координатами. Отдельные фильтры по категориям остаются в E8.1. [Leaflet](https://leafletjs.com/reference-1.9.4.html), [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started)
+
+В окружении web для карты предусмотрены `EXPLORE_MAP_ENABLED`, `EXPLORE_MAP_TILE_URL` с HTTPS-шаблоном `{z}/{x}/{y}`, `EXPLORE_MAP_ATTRIBUTION` и `EXPLORE_MAP_ATTRIBUTION_URL`. Сервер передаёт браузеру только публичную конфигурацию. При выключенном флаге или неполной конфигурации остаётся список. В браузерном тесте подставлялись локальные ответы на `https://tiles.example.test/{z}/{x}/{y}.png`. Внешний провайдер не активирован.
+
+**Проверки.** 1416 backend-тестов на PostgreSQL 16, 425 frontend unit-тестов, Ruff, mypy, ESLint, TypeScript и production build прошли. На собранном Next.js прошли 17 браузерных сценариев — 12 с тестовой картой, один со включённым Explore и выключенной картой, четыре для выключенного Explore и согласий. Проверены одноимённые города, опоздавшие ответы, ошибки API и тайлов, переходы по клавиатуре, обе локали и пять названий через тестовые публикации. Axe не нашёл нарушений в проверенных областях. Проверены ширины 320 и 1280 px и ноль обращений к тайлам до открытия. Отложенный JS-файл Leaflet весит 148 481 байт, 42 701 байт после gzip. Полевые метрики и задержка реального картографического слоя остаются для предрелизной проверки.
+
+### Что осталось
+
+| Статус | Работа |
+|---|---|
+| BLOCKED | Боевой слой карты ожидает выбора провайдера, подтверждения условий использования, атрибуции и бюджета. Публичный OSM использует ограниченные ресурсы и работает без SLA. MapTiler Free рассчитан на тесты и некоммерческое использование. Flex указан по $30/месяц до перерасхода, выше ориентира $20 из плана. При его выборе нужны публичный ключ с ограничением по домену и лимит расходов. [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/), [Тарифы MapTiler](https://www.maptiler.com/cloud/pricing/), [Лимиты расходов](https://docs.maptiler.com/guides/account/controlling-expenses/), [Ограничение ключа](https://docs.maptiler.com/guides/developer/credentials/api-key/) |
+| TODO | E4 — переходы между опубликованными гидами и предложениями перелётов с сохранением языка, направления и аэропорта вылета. |
+| TODO | E5 — редакционное согласование пяти черновиков, лимиты публичного поиска, SEO, аналитика, проверка карты с выбранным провайдером и выпуск. |
+| TODO | E6–E8 — расширение каталога, монетизация и дополнительные функции. |

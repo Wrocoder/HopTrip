@@ -755,10 +755,19 @@ if get_settings().explore_enabled:
             (Path(__file__).parents[1] / "app/data/explore/it/rome.json").read_bytes()
         )
         seed.items[0].photo = rome.items[0].photo
-        revision = load_draft(db, seed, "synthetic")
-        for language in ("pl", "en"):
-            edit_revision(db, seed.country, seed.slug, revision.id, revision.checksum,
-                          "synthetic", "review", locale=language)
-        edit_revision(db, seed.country, seed.slug, revision.id, revision.checksum,
-                      "synthetic", "publish", expected=0)
+        twin = seed.model_copy(update={"country": "fr", "region": "Second region", "aliases": {}})
+        previews = []
+        for path in sorted((Path(__file__).parents[1] / "app/data/explore").glob("*/*.json")):
+            city = GuideSeed.model_validate_json(path.read_bytes())
+            previews.append(seed.model_copy(update={
+                "country": city.country, "slug": f"preview-{city.slug}", "region": city.region,
+                "aliases": city.aliases, "translations": city.translations,
+            }))
+        for draft in (seed, twin, *previews):
+            revision = load_draft(db, draft, "synthetic")
+            for language in ("pl", "en"):
+                edit_revision(db, draft.country, draft.slug, revision.id, revision.checksum,
+                              "synthetic", "review", locale=language)
+            edit_revision(db, draft.country, draft.slug, revision.id, revision.checksum,
+                          "synthetic", "publish", expected=0)
         db.commit()

@@ -163,6 +163,12 @@ export function isExploreGuide(v:unknown):v is ExploreGuide{
   license_url:v=>typeof v==='string'&&/^https:\/\/creativecommons\.org\/licenses\/(by|by-sa)\/(3\.0|4\.0)\/$/.test(v),
   width:dimension,height:dimension,changed:oneOf('unmodified'),
  });
- const place:Check=p=>shape(p,{id:text,name:text,summary:text,sources:array(source)},{photo:nullable(photo)});
- return shape(v,{...exploreCityFields,intro:text,reviewed_at:timestamp,items:array(place)});
+ const place:Check=p=>shape(p,{
+  id:exploreCityFields.slug,name:text,summary:text,sources:array(source),
+  rank:v=>integer(v)&&Number(v)>0&&Number(v)<=10,
+  latitude:v=>number(v)&&Math.abs(Number(v))<=90,
+  longitude:v=>number(v)&&Math.abs(Number(v))<=180,
+ },{photo:nullable(photo)});
+ return shape(v,{...exploreCityFields,intro:text,reviewed_at:timestamp,
+  items:v=>Array.isArray(v)&&v.length>=5&&v.length<=10&&v.every(place)});
 }

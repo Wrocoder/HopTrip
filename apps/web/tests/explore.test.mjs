@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {cityGuideHref,googleMapsHref,tileProvider} from '../src/lib/explore.ts';
+
+test('city route and Google Maps search preserve locale and coordinate order',()=>{
+ assert.equal(cityGuideHref({country:'it',slug:'rome'},'en'),'/en/explore/it/rome');
+ assert.equal(cityGuideHref({country:'it',slug:'rome'},'pl'),'/explore/it/rome');
+ const url = new URL(googleMapsHref(41.889373,12.492438));
+ assert.equal(url.origin,'https://www.google.com');
+ assert.equal(url.pathname,'/maps/search/');
+ assert.equal(url.searchParams.get('api'),'1');
+ assert.equal(url.searchParams.get('query'),'41.889373,12.492438');
+});
+
+test('map config defaults off and accepts only explicitly attributed HTTPS XYZ tiles',()=>{
+ const env = {
+  EXPLORE_MAP_ENABLED:'true',
+  EXPLORE_MAP_TILE_URL:'https://tiles.example.test/topo/{z}/{x}/{y}.png?key=public',
+  EXPLORE_MAP_ATTRIBUTION:'Example tiles and OSM contributors',
+  EXPLORE_MAP_ATTRIBUTION_URL:'https://tiles.example.test/about',
+ };
+ assert.equal(tileProvider({}),null);
+ assert.deepEqual(tileProvider(env),{
+  template:env.EXPLORE_MAP_TILE_URL,attribution:env.EXPLORE_MAP_ATTRIBUTION,
+  attributionUrl:env.EXPLORE_MAP_ATTRIBUTION_URL,
+ });
+ for (const template of [
+  'http://tiles.example.test/{z}/{x}/{y}',
+  'https://{z}.tiles.example.test/{z}/{x}/{y}',
+  'https://user:pass@tiles.example.test/{z}/{x}/{y}',
+  'https://tiles.example.test/{z}/{x}/{y}#{token}',
+  'https://tiles.example.test/{z}/{x}/{y}?key={key}',
+  'https://tiles.example.test/path',
+ ]) assert.equal(tileProvider({...env,EXPLORE_MAP_TILE_URL:template}),null);
+ assert.equal(tileProvider({...env,EXPLORE_MAP_ATTRIBUTION_URL:'javascript:void(0)'}),null);
+ assert.equal(tileProvider({...env,EXPLORE_MAP_ATTRIBUTION:''}),null);
+});
