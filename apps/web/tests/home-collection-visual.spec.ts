@@ -23,7 +23,7 @@ test.afterEach(async({request})=>{
  await request.post(`${fixture}/__test__/short-trips?enabled=false`);
 });
 
-for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: real previews, criteria, photos, essential conditions and catalog CTA`,async({page,request},info)=>{
+for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: real previews, criteria, photos, flight summaries and catalog CTA`,async({page,request},info)=>{
  const errors:string[]=[],analytics:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  page.on('request',request=>{if(request.url().includes('/api/v1/analytics/events'))analytics.push(request.url());});
  await page.goto(localizedHref('/?origin=KTW',locale));
@@ -42,12 +42,12 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: real preview
   await expect(collection.locator('.deal-card')).toHaveCount(Math.min(3,eligible.length));
  }
  const budget=section.locator('[data-collection="under-300"]');
- for(const card of await budget.locator('.deal-card').all()){
+ for(const card of await page.locator('.deal-card').all()){
   await expect(card.locator('.deal-origin')).toContainText('KTW');
   await expect(card.locator('.deal-price')).toContainText(locale==='pl'?'zł':'PLN');
-  await expect(card.locator('.flight-cost-scope')).toBeVisible();
-  await expect(card.locator('.flight-baggage-scope')).toBeVisible();
-  await expect(card.locator('.flight-schedule')).toBeVisible();
+  await expect(card.locator('.deal-dates')).toBeVisible();
+  await expect(card.getByRole('link')).toHaveCount(1);
+  await expect(card.locator('.flight-schedule, .card-conditions, .price-freshness, .price-summary, details')).toHaveCount(0);
  }
  const photo=budget.getByAltText(destinationImages.barcelona.alt[locale]).first();
  await expect(photo).toHaveAttribute('loading','lazy');await expect(photo).toHaveAttribute('width','960');await expect(photo).toHaveAttribute('height','600');
@@ -100,6 +100,9 @@ test('one real offer per preview needs no filler and missing licensed image keep
  const weekend=page.locator('[data-collection="calendar-weekend"]');
  await expect(weekend.locator('[data-destination-fallback]')).toBeVisible();await expect(weekend.locator('img:not(.country-flag)')).toHaveCount(0);
  await weekend.locator('.deal-card-link').click();await expect(page).toHaveURL(/\/deals\/weekend-fixture-/);
+ await expect(page.locator('#trip-flight .flight-baggage-scope')).toBeVisible();
+ await page.locator('.decision-information .trip-details > summary').click();
+ await expect(page.locator('#flight-price-freshness')).toBeVisible();
 });
 
 for(const scenario of ['weekend-error','weekend-broad'] as const)test(`${scenario}: independent errors preserve other previews and retry recovers`,async({page,request})=>{

@@ -46,7 +46,7 @@ export default async function HomePage({searchParams,locale="pl"}:Props) {
   const [offers,collections]=await Promise.all([Promise.allSettled([getDeals({...filters,limit:"100"})]).then(([result])=>result),loadHomeCollections(origin)]);
   if(offers.status==="fulfilled")deals=shortTripSelection(offers.value,origin);else failed=true;
   return <main className="page-shell home-page">
-    <HomeOrigin airports={airports} destinations={destinations} initialOrigin={origin} initialFilters={heroFilters} count={deals.length} initialFailed={failed} locale={locale} collections={collections} collectionPreviews={<HomeCollections collections={collections} locale={locale}/>}><DealGrid deals={deals} locale={locale}/></HomeOrigin>
+    <HomeOrigin airports={airports} destinations={destinations} initialOrigin={origin} initialFilters={heroFilters} count={deals.length} initialFailed={failed} locale={locale} collections={collections} collectionPreviews={<HomeCollections collections={collections} locale={locale}/>}><DealGrid deals={deals} locale={locale} preview/></HomeOrigin>
     <section className="home-section destination-links" aria-labelledby="home-destinations">
       <h2 id="home-destinations">{pl.destinations}</h2>
       <p>{directoryCopy[locale].home}</p>

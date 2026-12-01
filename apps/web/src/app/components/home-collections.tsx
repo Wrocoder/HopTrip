@@ -14,7 +14,7 @@ export function HomeCollections({collections,locale}:{collections:HomeCollection
     <p className={styles.caption}>{collectionCopy[locale].photo}</p>
     <DestinationPhotoCredit slug={deal.destination_slug} locale={locale}/>
    </div>
-   <DealCard deal={deal} locale={locale}/>
+   <DealCard deal={deal} locale={locale} preview/>
   </li>)}</ul>
  </HomeCollectionPreview>);
 }
