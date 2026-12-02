@@ -1,0 +1,22 @@
+# Apply after docker-compose.rehearsal.yml on a trusted host.
+name: hoptrip-explore-preview
+services:
+  api:
+    environment:
+      EXPLORE_ENABLED: "true"
+    ports: !reset []
+  web:
+    environment:
+      EXPLORE_ENABLED: "true"
+      EXPLORE_INDEXING_ENABLED: "false"
+      EXPLORE_MAP_ENABLED: ${EXPLORE_PREVIEW_MAP_ENABLED:-false}
+      EXPLORE_MAP_TILE_URL: ${EXPLORE_PREVIEW_MAP_TILE_URL:-}
+      EXPLORE_MAP_ATTRIBUTION: ${EXPLORE_PREVIEW_MAP_ATTRIBUTION:-}
+      EXPLORE_MAP_ATTRIBUTION_URL: ${EXPLORE_PREVIEW_MAP_ATTRIBUTION_URL:-}
+  caddy:
+    ports: !override ["127.0.0.1:58080:80"]
+    volumes: !override
+      - ./infrastructure/Caddyfile.explore-preview:/etc/caddy/Caddyfile:ro
+networks:
+  edge:
+    name: hoptrip-explore-preview-edge
