@@ -49,6 +49,8 @@ def test_program_revocation_is_immediate(isolated_db, api_client, state):
         "http://partner.example/x",
         "https://partner.example.evil/x",
         "https://user@partner.example/x",
+        "https://@partner.example/x",
+        "https://:@partner.example/x",
         "https://partner.example:444/x",
         "//partner.example/x",
         "https://partner.example/\nsecret",

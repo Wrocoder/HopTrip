@@ -18,8 +18,7 @@ def build_deep_link(
         if (
             parsed.scheme != "https"
             or not parsed.hostname
-            or parsed.username
-            or parsed.password
+            or parsed.username is not None
             or parsed.port not in (None, 443)
             or parsed.fragment
             or parsed.hostname.lower() not in {h.lower() for h in allowed_hosts}
