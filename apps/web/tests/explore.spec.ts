@@ -23,7 +23,8 @@ test('Explore flag and published HTML',async({browser,page,request})=>{
   expect((await request.get('/media/explore/rome-colosseum.jpg')).ok()).toBe(true);
   await expect(p.locator('main figure')).toHaveCount(1);
   await expect(p.locator('html')).toHaveAttribute('lang','en');
-  await expect(p.locator('meta[name=robots]').first()).toHaveAttribute('content',/noindex/);
+  const robots=process.env.EXPLORE_INDEXING_ENABLED==='true'?'index, follow':'noindex, nofollow';
+  await expect(p.locator('meta[name=robots]').first()).toHaveAttribute('content',robots);
   expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await p.goto('/explore/it/example');await expect(p.locator('h1')).toContainText('Przykład');
   for(const path of ['/en/explore/it/missing','/ru/explore','/uk/explore','/pl/explore'])

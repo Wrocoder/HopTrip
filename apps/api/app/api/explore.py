@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db.session import get_db
-from app.schemas.explore import CityResult, FlightGuideResult, GuideResult, Locale
+from app.schemas.explore import CityResult, FlightGuideResult, GuideResult, IndexEntry, Locale
 from app.services import explore
 
 
@@ -20,6 +20,14 @@ router = APIRouter(prefix="/api/v1/explore", tags=["explore"], dependencies=[Dep
 DestinationSlug = Annotated[str, Field(
     max_length=160, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 )]
+
+
+@router.get("/index", response_model=list[IndexEntry])
+def index(db: Session = Depends(get_db)):
+    try:
+        return explore.index_entries(db)
+    except OperationalError as error:
+        raise HTTPException(503, "Explore temporarily unavailable") from error
 
 
 @router.get("/flight-guides", response_model=list[FlightGuideResult])

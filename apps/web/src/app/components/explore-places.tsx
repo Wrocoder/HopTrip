@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import {useCallback,useId,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import type {ExploreLocale,MapPoint,TileProvider} from '../../lib/explore';
 import {exploreCopy} from '../../lib/i18n/explore-copy';
+import {trackExplore} from '../../lib/session';
 import styles from './explore.module.css';
 
 const ExploreMap = dynamic(()=>import('./explore-map').then(module=>module.ExploreMap)
@@ -12,8 +13,8 @@ const ExploreMap = dynamic(()=>import('./explore-map').then(module=>module.Explo
  }),{ssr:false});
 const subscribe = ()=>()=>{};
 
-export function ExplorePlaces({items,provider,locale}:{
- items:{point:MapPoint;content:ReactNode}[]; provider:TileProvider|null; locale:ExploreLocale;
+export function ExplorePlaces({items,provider,locale,cityId}:{
+ items:{point:MapPoint;content:ReactNode}[]; provider:TileProvider|null; locale:ExploreLocale; cityId:number;
 }) {
  const mapId = useId();
  const toggle = useRef<HTMLButtonElement>(null);
@@ -21,14 +22,23 @@ export function ExplorePlaces({items,provider,locale}:{
  const [open,setOpen] = useState(false);
  const [selected,setSelected] = useState<string|null>(null);
  const copy = exploreCopy[locale];
- const select = useCallback((id:string)=>setSelected(id),[]);
  const points = useMemo(()=>items.map(item=>item.point),[items]);
+ const select = useCallback((id:string)=>{
+  const point=points.find(item=>item.id===id);
+  if(!point)return;
+  setSelected(id);
+  trackExplore('EXPLORE_ATTRACTION_SELECT',{city_id:cityId,place_id:point.id,rank:point.rank});
+ },[cityId,points]);
+ function showMap(trigger:'button'|'place'){
+  if(!open)trackExplore('EXPLORE_MAP_OPEN',{city_id:cityId,map_trigger:trigger});
+  setOpen(true);
+ }
  const selectedPoint = points.find(point=>point.id===selected);
 
  return <>
   {available && <button className="button button-secondary" type="button"
    ref={toggle} aria-expanded={open} aria-controls={mapId}
-   onClick={()=>setOpen(!open)}>{open?copy.hideMap:copy.showMap}</button>}
+   onClick={()=>{if(open)setOpen(false);else showMap('button');}}>{open?copy.hideMap:copy.showMap}</button>}
   <div className={open?styles.withMap:undefined}>
    {available && <section id={mapId} aria-label={copy.map} hidden={!open} className={styles.mapPanel}>
     {open && provider && <ExploreMap points={points} provider={provider} locale={locale}
@@ -41,7 +51,7 @@ export function ExplorePlaces({items,provider,locale}:{
      {content}
      {available && <button className="button button-secondary" type="button"
       aria-label={copy.showPlace+' · '+point.name}
-      onClick={()=>{select(point.id);setOpen(true);toggle.current?.focus();}}>{copy.showPlace}</button>}
+      onClick={()=>{select(point.id);showMap('place');toggle.current?.focus();}}>{copy.showPlace}</button>}
     </li>)}
    </ol>
   </div>

@@ -1,4 +1,4 @@
-import type {Airport,Deal,DealResults,Destination,ExploreCity,ExploreGuide,FlightGuide} from './api';
+import type {Airport,Deal,DealResults,Destination,ExploreCity,ExploreGuide,ExploreIndexEntry,FlightGuide} from './api';
 import type {EventFlightFit} from './event-flight-fit';
 import {validCalendarDate} from './calendar-date.ts';
 import {isAirportContext,type AirportContext} from './airport-context.ts';
@@ -151,6 +151,11 @@ const exploreCityFields = {
  slug:(v:unknown)=>typeof v==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v)
 };
 const exploreDestinationSlug:Check=v=>exploreCityFields.slug(v)&&String(v).length<=160;
+export function isExploreIndex(v:unknown):v is ExploreIndexEntry[] {
+ return Array.isArray(v)&&v.every(item=>shape(item,{
+  country:exploreCityFields.country,slug:exploreCityFields.slug,modified_at:timestamp,
+ }));
+}
 export function isExploreCities(v:unknown):v is ExploreCity[]{
  return Array.isArray(v)&&v.every(item=>shape(item,exploreCityFields));
 }

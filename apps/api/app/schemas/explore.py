@@ -112,6 +112,12 @@ class FlightGuideResult(CityResult):
     destination_slug: str
 
 
+class IndexEntry(Record):
+    country: str = Field(pattern=r"^[a-z]{2}$")
+    slug: Slug
+    modified_at: datetime
+
+
 class PlaceResult(Copy):
     id: Slug
     rank: int

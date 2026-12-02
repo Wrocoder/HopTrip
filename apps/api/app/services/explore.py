@@ -126,6 +126,22 @@ def city_result(city: GuideCity, revision: GuideRevision, locale: Locale) -> dic
             "name": revision.translations[locale]["name"]}
 
 
+def index_entries(db: Session) -> list[dict]:
+    reviewed = (select(GuideReview.revision_id)
+                .where(GuideReview.locale.in_(("pl", "en")))
+                .group_by(GuideReview.revision_id).having(func.count() == 2).subquery())
+    activated = (select(GuideChange.revision_id, func.max(GuideChange.changed_at).label("modified"))
+                 .group_by(GuideChange.revision_id).subquery())
+    stmt = (select(GuideCity.country, GuideCity.slug, activated.c.modified)
+            .join(GuidePublication, GuidePublication.city_id == GuideCity.id)
+            .join(reviewed, reviewed.c.revision_id == GuidePublication.revision_id)
+            .join(activated, activated.c.revision_id == GuidePublication.revision_id)
+            .order_by(GuideCity.country, GuideCity.slug))
+    return [{"country": country, "slug": slug,
+             "modified_at": modified.replace(tzinfo=UTC) if modified.tzinfo is None else modified}
+            for country, slug, modified in db.execute(stmt)]
+
+
 def search(db: Session, q: str, locale: Locale, limit: int) -> list[dict]:
     term = normalize(q)
     matches = (select(GuideAlias.revision_id,

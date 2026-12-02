@@ -7,9 +7,23 @@ export const sourceLabel=(value:string|null|undefined)=>sources.includes(value??
 export type SearchContext={filters:Filters;result_count?:number;error?:"invalid_filters"|"unavailable"};
 export type PartnerContext={category:"flight"|"stay"|"activity";provider:"catalog"|"stay22"|"tiqets"};
 export type FilterContext={action:"apply"|"remove"|"reset"};
-export const analyticsEvents=["PAGE_VIEW","DEAL_IMPRESSION","DEAL_VIEW","SEARCH","FILTER_USE","ACTIVITY_CLICK","SEARCH_RESULT","PARTNER_CLICK","BUDGET_USE","TRIP_SAVE","ALERT_CONFIRMED","TRIP_REMOVE","EVENT_CLICK","ALERT_STARTED","TRIP_UPDATE","DEAL_DETAILS_OPEN","BUDGET_CALCULATED"] as const;
+export type ExploreEntry='direct'|'explore'|'destination'|'weekend'|'deal'|'other';
+type ExplorePlaceContext={city_id:number;place_id:string;rank:number};
+export type ExploreEvents={
+ EXPLORE_SEARCH:{result_count:number;search_kind:'form'|'suggestion'};
+ EXPLORE_CITY_VIEW:{city_id:number;entry:ExploreEntry};
+ EXPLORE_ATTRACTION_SELECT:ExplorePlaceContext;
+ EXPLORE_MAP_OPEN:{city_id:number;map_trigger:'button'|'place'};
+ EXPLORE_GOOGLE_MAPS_CLICK:ExplorePlaceContext;
+ EXPLORE_FLIGHT_CTA_CLICK:{city_id:number;flight_kind:'city'|'catalog';placement:'guide_header'};
+};
+export const exploreEvents=[
+ 'EXPLORE_SEARCH','EXPLORE_CITY_VIEW','EXPLORE_ATTRACTION_SELECT',
+ 'EXPLORE_MAP_OPEN','EXPLORE_GOOGLE_MAPS_CLICK','EXPLORE_FLIGHT_CTA_CLICK',
+] as const satisfies readonly (keyof ExploreEvents)[];
+export const analyticsEvents=["PAGE_VIEW","DEAL_IMPRESSION","DEAL_VIEW","SEARCH","FILTER_USE","ACTIVITY_CLICK","SEARCH_RESULT","PARTNER_CLICK","BUDGET_USE","TRIP_SAVE","ALERT_CONFIRMED","TRIP_REMOVE","EVENT_CLICK","ALERT_STARTED","TRIP_UPDATE","DEAL_DETAILS_OPEN","BUDGET_CALCULATED",...exploreEvents] as const;
 export type AnalyticsEventName=typeof analyticsEvents[number];
-export type EventContext={search?:SearchContext;partner?:PartnerContext;filter?:FilterContext};
+export type EventContext={search?:SearchContext;partner?:PartnerContext;filter?:FilterContext;explore?:ExploreEvents[keyof ExploreEvents]};
 export type AnalyticsViewport='small'|'medium'|'large';
 export function analyticsViewport(width:unknown):AnalyticsViewport|undefined {
  if(typeof width!=='number'||!Number.isFinite(width)||width<=0)return undefined;
@@ -37,6 +51,8 @@ export function analyticsPageType(path:string):string|undefined {
  if(path==="/")return "home";
  if(path==="/city-break")return "city_break";
  if(path==="/tanie-loty-na-weekend")return "weekend";
+ if(path==="/explore"||path==="/explore/about")return "explore";
+ if(path.startsWith("/explore/"))return "explore_city";
  if(path==="/deals")return "catalog";
  if(path.startsWith("/deals/"))return "deal";
  if(path.startsWith("/from/"))return "origin";

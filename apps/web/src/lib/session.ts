@@ -1,5 +1,5 @@
 import {localizedHref,pathLocale} from "./i18n/routing.ts";
-import {analyticsPageType,analyticsViewport,campaignLabel,sourceLabel,type AnalyticsEventName,type EventContext} from "./analytics-context.ts";
+import {analyticsPageType,analyticsViewport,campaignLabel,sourceLabel,type AnalyticsEventName,type EventContext,type ExploreEvents} from "./analytics-context.ts";
 import {analyticsAllowed} from "./consent.ts";
 const KEY = "hoptrip.session.v2";
 const TIMEOUT = 30 * 60 * 1000;
@@ -41,7 +41,8 @@ function sendEvent(event_name:AnalyticsEventName,deal_slug?:string,activity?:Act
  if(!analyticsAllowed()) return;
  const session=sessionContext();
  const key=[event_name,deal_slug,activity?.activity_id,JSON.stringify(context),location.pathname,location.search,session.id].join("|");
- const view=["PAGE_VIEW","DEAL_VIEW","DEAL_IMPRESSION","SEARCH_RESULT","BUDGET_USE","ALERT_CONFIRMED","ALERT_STARTED","DEAL_DETAILS_OPEN","BUDGET_CALCULATED"].includes(event_name);
+ const view=["PAGE_VIEW","DEAL_VIEW","DEAL_IMPRESSION","SEARCH_RESULT","BUDGET_USE","ALERT_CONFIRMED","ALERT_STARTED","DEAL_DETAILS_OPEN","BUDGET_CALCULATED","EXPLORE_CITY_VIEW"].includes(event_name) ||
+  (event_name==="EXPLORE_SEARCH" && context.explore && "search_kind" in context.explore && context.explore.search_kind==="form");
  if(view && viewEvents.has(key))return;
  if(view)viewEvents.add(key);
  const now=Date.now();
@@ -56,4 +57,7 @@ function sendEvent(event_name:AnalyticsEventName,deal_slug?:string,activity?:Act
 }
 export function track(event_name:AnalyticsEventName,deal_slug?:string,activity?:ActivityContext,context:EventContext={}) {
  try {sendEvent(event_name,deal_slug,activity,context);} catch { /* Analytics must not block navigation. */ }
+}
+export function trackExplore<Event extends keyof ExploreEvents>(event:Event,context:ExploreEvents[Event]) {
+ track(event,undefined,undefined,{explore:context});
 }

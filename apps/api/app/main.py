@@ -21,7 +21,10 @@ from app.security import SecurityMiddleware
 settings = get_settings()
 logging.basicConfig(level=settings.log_level)
 app = FastAPI(title=settings.app_name, version="0.1.0")
-app.add_middleware(SecurityMiddleware, rate_limit=settings.public_rate_limit)
+app.add_middleware(
+    SecurityMiddleware, rate_limit=settings.public_rate_limit,
+    explore_search_limit=settings.explore_search_rate_limit if settings.explore_enabled else None,
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()],

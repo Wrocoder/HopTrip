@@ -780,10 +780,13 @@ if get_settings().explore_enabled:
 
     explore_link_reads = 0
     explore_links_available = True
+    explore_index_available = True
 
     @app.middleware("http")
     async def observe_explore_link_reads(request, call_next):
         global explore_link_reads
+        if request.url.path == "/api/v1/explore/index" and not explore_index_available:
+            return JSONResponse({"detail": "Fixture unavailable"}, status_code=503)
         if request.url.path == "/api/v1/explore/flight-guides":
             explore_link_reads += 1
             if not explore_links_available:
@@ -798,4 +801,10 @@ if get_settings().explore_enabled:
     def explore_link_reads_set_available(available: bool):
         global explore_links_available
         explore_links_available = available
+        return {"available": available}
+
+    @app.post("/__test__/explore-index")
+    def explore_index_set_available(available: bool):
+        global explore_index_available
+        explore_index_available = available
         return {"available": available}

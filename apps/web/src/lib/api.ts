@@ -4,7 +4,7 @@ import type {ConnectionAssessment} from './connections';
 import type {TripQuality} from './trip-quality';
 import type {DestinationTime} from './destination-time';
 import type {AirportContext} from './airport-context';
-import {isExploreGuide,isExploreCities,isFlightGuides,isAirports,isAlertStatus,isDeal,isDealResults,isDeals,isDestinations} from './api-contract';
+import {isExploreGuide,isExploreCities,isExploreIndex,isFlightGuides,isAirports,isAlertStatus,isDeal,isDealResults,isDeals,isDestinations} from './api-contract';
 
 export type Component = {id:number; component_type:string; price_pln:string|null; available:boolean; reason:string; redirect_path:string|null; partner_name?:string|null};
 export type ScoreExplanation = {
@@ -159,7 +159,9 @@ export type ExploreGuide=ExploreCity & {
  intro:string;items:ExplorePlace[];reviewed_at:string;destination_slug?:string|null;
 };
 export type FlightGuide=ExploreCity & {destination_slug:string};
+export type ExploreIndexEntry=Pick<ExploreCity,'country'|'slug'> & {modified_at:string};
 
+export const getExploreIndex = () => getJson('/api/v1/explore/index',isExploreIndex);
 export function getExploreGuide(key:string,locale:'pl'|'en'){
  return getJson('/api/v1/explore/cities/'+key+'?locale='+locale,isExploreGuide);
 }

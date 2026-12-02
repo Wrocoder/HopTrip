@@ -2,12 +2,43 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from app.schemas.explore import Slug
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 AnalyticsLocale = Literal["pl", "en", "ru", "uk"]
 AnalyticsViewport = Literal["small", "medium", "large"]
 
-EventName = Literal["PAGE_VIEW", "DEAL_IMPRESSION", "DEAL_VIEW", "SEARCH", "FILTER_USE", "ACTIVITY_CLICK", "SEARCH_RESULT", "PARTNER_CLICK", "BUDGET_USE", "TRIP_SAVE", "ALERT_CONFIRMED", "TRIP_REMOVE", "EVENT_CLICK", "ALERT_STARTED", "TRIP_UPDATE", "DEAL_DETAILS_OPEN", "BUDGET_CALCULATED"]
+EventName = Literal[
+    "PAGE_VIEW", "DEAL_IMPRESSION", "DEAL_VIEW", "SEARCH", "FILTER_USE",
+    "ACTIVITY_CLICK", "SEARCH_RESULT", "PARTNER_CLICK", "BUDGET_USE", "TRIP_SAVE",
+    "ALERT_CONFIRMED", "TRIP_REMOVE", "EVENT_CLICK", "ALERT_STARTED", "TRIP_UPDATE",
+    "DEAL_DETAILS_OPEN", "BUDGET_CALCULATED", "EXPLORE_SEARCH", "EXPLORE_CITY_VIEW",
+    "EXPLORE_ATTRACTION_SELECT", "EXPLORE_MAP_OPEN", "EXPLORE_GOOGLE_MAPS_CLICK",
+    "EXPLORE_FLIGHT_CTA_CLICK",
+]
+
+EXPLORE_FIELDS = {
+    "EXPLORE_SEARCH": {"result_count", "search_kind"},
+    "EXPLORE_CITY_VIEW": {"city_id", "entry"},
+    "EXPLORE_ATTRACTION_SELECT": {"city_id", "place_id", "rank"},
+    "EXPLORE_MAP_OPEN": {"city_id", "map_trigger"},
+    "EXPLORE_GOOGLE_MAPS_CLICK": {"city_id", "place_id", "rank"},
+    "EXPLORE_FLIGHT_CTA_CLICK": {"city_id", "flight_kind", "placement"},
+}
+
+
+class ExploreContext(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    city_id: int | None = Field(None, strict=True, ge=1, le=2_147_483_647)
+    place_id: Slug | None = None
+    rank: int | None = Field(None, strict=True, ge=1, le=10)
+    result_count: int | None = Field(None, strict=True, ge=0, le=20)
+    search_kind: Literal["form", "suggestion"] | None = None
+    entry: Literal["direct", "explore", "destination", "weekend", "deal", "other"] | None = None
+    map_trigger: Literal["button", "place"] | None = None
+    flight_kind: Literal["city", "catalog"] | None = None
+    placement: Literal["guide_header"] | None = None
 
 
 class ActivityContext(BaseModel):
@@ -61,6 +92,7 @@ class AnalyticsEventCreate(BaseModel):
     search: SearchContext | None = None
     partner: PartnerContext | None = None
     filter: FilterContext | None = None
+    explore: ExploreContext | None = None
 
     @field_validator("source")
     @classmethod
@@ -80,6 +112,14 @@ class AnalyticsEventCreate(BaseModel):
             raise ValueError("Partner context is required only for PARTNER_CLICK")
         if self.filter and self.event_name != "FILTER_USE":
             raise ValueError("Filter context only belongs to FILTER_USE")
+        explore_fields = EXPLORE_FIELDS.get(self.event_name)
+        if explore_fields is not None:
+            if (self.explore is None or self.explore.model_fields_set != explore_fields
+                    or set(self.explore.model_dump(exclude_none=True)) != explore_fields
+                    or self.deal_slug is not None or self.component is not None):
+                raise ValueError("Invalid fields for Explore event")
+        elif self.explore is not None:
+            raise ValueError("Explore context only belongs to Explore events")
         return self
 
 
@@ -95,6 +135,7 @@ class AnalyticsSummary(BaseModel):
     unattributed_conversions: int = 0
     total_events: int
     by_event: dict[str, int]
+    explore_zero_result_searches: int = 0
     total_sessions: int = 0
     total_deal_views: int = 0
     total_affiliate_clicks: int = 0

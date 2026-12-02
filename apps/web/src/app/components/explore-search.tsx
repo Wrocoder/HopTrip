@@ -6,7 +6,7 @@ import type {ExploreCity} from '../../lib/api';
 import {countryLabel} from '../../lib/country-label';
 import {cityGuideHref,type ExploreLocale} from '../../lib/explore';
 import {exploreCopy} from '../../lib/i18n/explore-copy';
-import {publicApi} from '../../lib/session';
+import {publicApi,trackExplore} from '../../lib/session';
 import {ComboboxOptions,useCombobox} from './combobox';
 import styles from './explore.module.css';
 
@@ -23,7 +23,10 @@ export function ExploreSearch({initialQuery,action,locale}:{
  const current = result?.query===query && result.locale===locale ? result : null;
  const options = focused ? current?.options ?? [] : [];
  const copy = exploreCopy[locale];
- const combo = useCombobox(id,options,option=>window.location.assign(cityGuideHref(option,locale)));
+ const combo = useCombobox(id,options,option=>{
+  trackExplore('EXPLORE_SEARCH',{result_count:options.length,search_kind:'suggestion'});
+  window.location.assign(cityGuideHref(option,locale));
+ });
 
  useEffect(()=>{
   if(!focused || !query) return;

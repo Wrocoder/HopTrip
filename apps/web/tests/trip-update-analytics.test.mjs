@@ -7,9 +7,9 @@ import {CONSENT_KEY} from '../src/lib/consent.ts';
 
 test('current frontend and API event names agree; baseline v1 remains historical',()=>{
  const schema=readFileSync(new URL('../../api/app/schemas/analytics.py',import.meta.url),'utf8');
- const wire=JSON.parse(schema.match(/EventName = Literal\[(.*?)\]/)[0].replace('EventName = Literal',''));
+ const wire=Array.from(schema.match(/EventName = Literal\[([^\]]+)\]/)[1].matchAll(/"([A-Z_]+)"/g),match=>match[1]);
  assert.deepEqual(analyticsEvents,wire);
- assert.equal(analyticsEvents.length,17);
+ assert.equal(analyticsEvents.filter(name=>!name.startsWith('EXPLORE_')).length,17);
  assert.equal(analyticsEvents.filter(name=>name==='TRIP_UPDATE').length,1);
 });
 
