@@ -11,9 +11,23 @@ logger = logging.getLogger("hoptrip.requests")
 
 
 class SecurityMiddleware:
-    def __init__(self, app, *, rate_limit: int = 120, max_body: int = 65536):
+    def __init__(self, app, *, rate_limit: int = 120, max_body: int = 65536,
+                 explore_search_limit: int | None = None):
         self.app, self.rate_limit, self.max_body = app, rate_limit, max_body
         self.buckets: OrderedDict[str, tuple[float, int]] = OrderedDict()
+        self.search_buckets: OrderedDict[str, tuple[float, int]] = OrderedDict()
+        self.explore_search_limit = explore_search_limit
+
+    @staticmethod
+    def allow(buckets: OrderedDict[str, tuple[float, int]], key: str, limit: int) -> bool:
+        now = monotonic()
+        while buckets and next(iter(buckets.values()))[0] <= now - 60:
+            buckets.popitem(last=False)
+        start, count = buckets.get(key, (now, 0))
+        if count >= limit or (key not in buckets and len(buckets) >= 10000):
+            return False
+        buckets[key] = (start, count + 1)
+        return True
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -38,25 +52,24 @@ class SecurityMiddleware:
                 )
             await send(message)
 
-        async def reject(code, detail):
-            await JSONResponse({"detail": detail}, status_code=code)(scope, receive, secured_send)
+        async def reject(code, detail, headers=None):
+            await JSONResponse({"detail": detail}, status_code=code, headers=headers)(
+                scope, receive, secured_send
+            )
 
         path = scope.get("path", "")
+        # Use the ASGI peer, which may be a shared reverse proxy.
+        peer = (scope.get("client") or ("unknown",))[0]
+        if (self.explore_search_limit is not None and scope["method"] == "GET"
+                and path.rstrip("/") == "/api/v1/explore/cities"
+                and not self.allow(self.search_buckets, peer, self.explore_search_limit)):
+            return await reject(429, "Rate limit exceeded", {"Retry-After": "60"})
         if scope["method"] in ("POST", "PATCH") or path.startswith("/go/"):
-            # Client is the socket peer; never trust arbitrary X-Forwarded-For here.
-            peer = (scope.get("client") or ("unknown",))[0]
             login = path == "/api/v1/editor/login"
             if login:
                 peer = "editor-login:" + peer
-            now = monotonic()
-            while self.buckets and next(iter(self.buckets.values()))[0] <= now - 60:
-                self.buckets.popitem(last=False)
-            start, count = self.buckets.get(peer, (now, 0))
-            if count >= (5 if login else self.rate_limit) or (
-                peer not in self.buckets and len(self.buckets) >= 10000
-            ):
+            if not self.allow(self.buckets, peer, 5 if login else self.rate_limit):
                 return await reject(429, "Rate limit exceeded")
-            self.buckets[peer] = (start, count + 1)
             messages, size = [], 0
             while True:
                 msg = await receive()

@@ -7,4 +7,4 @@ export function proxy(request:NextRequest) {
  headers.set("x-hoptrip-locale",pathLocale(request.nextUrl.pathname));
  return NextResponse.next({request:{headers}});
 }
-export const config={matcher:["/((?!_next|api|favicon.ico|robots.txt|sitemap.xml).*)"]};
+export const config={matcher:["/((?!_next|api|favicon.ico|robots.txt|sitemap.xml|sitemap-explore.xml).*)"]};

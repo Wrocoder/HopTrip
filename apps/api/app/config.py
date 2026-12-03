@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     database_url: str = "postgresql+psycopg://hoptrip:hoptrip@localhost:5432/hoptrip"
     admin_token: str = "change-me-in-development"
+    explore_enabled: bool = False
+    explore_search_rate_limit: int = Field(default=1200, ge=1, le=10000)
     editor_enabled: bool = False
     editor_password_hash: SecretStr = SecretStr("")
     editor_owner: str = "owner"

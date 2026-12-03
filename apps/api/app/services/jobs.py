@@ -27,12 +27,12 @@ class PipelineBusy(RuntimeError):
 
 
 @contextmanager
-def pipeline_lock(session_factory: SessionFactory):
+def pipeline_lock(session_factory: SessionFactory, *, key: int = LOCK_KEY):
     # Dedicated session/connection retained across ingestion commits and retry sleeps.
     with session_factory() as db:
         postgres = db.get_bind().dialect.name == "postgresql"
         acquired = (
-            bool(db.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": LOCK_KEY}))
+            bool(db.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": key}))
             if postgres
             else _local_lock.acquire(False)
         )
@@ -41,7 +41,7 @@ def pipeline_lock(session_factory: SessionFactory):
         finally:
             if acquired:
                 if postgres:
-                    db.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": LOCK_KEY})
+                    db.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": key})
                 else:
                     _local_lock.release()
 

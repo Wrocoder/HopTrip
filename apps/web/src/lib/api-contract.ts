@@ -1,4 +1,4 @@
-import type {Airport,Deal,DealResults,Destination} from './api';
+import type {Airport,Deal,DealResults,Destination,ExploreCity,ExploreGuide,ExploreIndexEntry,FlightGuide} from './api';
 import type {EventFlightFit} from './event-flight-fit';
 import {validCalendarDate} from './calendar-date.ts';
 import {isAirportContext,type AirportContext} from './airport-context.ts';
@@ -144,3 +144,43 @@ export function isAlertReply(path:string,v:unknown):boolean{
  })&&Number(x.duration_min)<=Number(x.duration_max)&&Number(x.duration_max)<=365&&!(typeof x.departure_from==='string'&&typeof x.departure_to==='string'&&x.departure_from>x.departure_to)});
 }
 
+
+const exploreCityFields = {
+ id:integer,name:text,region:text,
+ country:(v:unknown)=>typeof v==='string'&&/^[a-z]{2}$/.test(v),
+ slug:(v:unknown)=>typeof v==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v)
+};
+const exploreDestinationSlug:Check=v=>exploreCityFields.slug(v)&&String(v).length<=160;
+export function isExploreIndex(v:unknown):v is ExploreIndexEntry[] {
+ return Array.isArray(v)&&v.every(item=>shape(item,{
+  country:exploreCityFields.country,slug:exploreCityFields.slug,modified_at:timestamp,
+ }));
+}
+export function isExploreCities(v:unknown):v is ExploreCity[]{
+ return Array.isArray(v)&&v.every(item=>shape(item,exploreCityFields));
+}
+export function isExploreGuide(v:unknown):v is ExploreGuide{
+ const source:Check=s=>shape(s,{label:text,url:u=>typeof u==='string'&&u.startsWith('https://')});
+ const dimension:Check=v=>integer(v)&&Number(v)>0&&Number(v)<=1200;
+ const photo:Check=v=>shape(v,{
+  asset:exploreCityFields.slug,author:text,
+  source:v=>typeof v==='string'&&v.startsWith('https://commons.wikimedia.org/wiki/File:'),
+  license:text,
+  license_url:v=>typeof v==='string'&&/^https:\/\/creativecommons\.org\/licenses\/(by|by-sa)\/(3\.0|4\.0)\/$/.test(v),
+  width:dimension,height:dimension,changed:oneOf('unmodified'),
+ });
+ const place:Check=p=>shape(p,{
+  id:exploreCityFields.slug,name:text,summary:text,sources:array(source),
+  rank:v=>integer(v)&&Number(v)>0&&Number(v)<=10,
+  latitude:v=>number(v)&&Math.abs(Number(v))<=90,
+  longitude:v=>number(v)&&Math.abs(Number(v))<=180,
+ },{photo:nullable(photo)});
+ return shape(v,{...exploreCityFields,intro:text,reviewed_at:timestamp,
+  items:v=>Array.isArray(v)&&v.length>=5&&v.length<=10&&v.every(place)},
+  {destination_slug:nullable(exploreDestinationSlug)});
+}
+export function isFlightGuides(v:unknown):v is FlightGuide[]{
+ return Array.isArray(v)&&v.length<=20&&v.every(item=>shape(item,{
+  ...exploreCityFields,destination_slug:exploreDestinationSlug,
+ }));
+}

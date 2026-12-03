@@ -14,7 +14,7 @@ function subscribeHash(change:()=>void){
 const hashSnapshot=()=>window.location.hash;
 const serverHash=()=>'';
 
-export function SiteNav() {
+export function SiteNav({exploreEnabled=false}:{exploreEnabled?:boolean}) {
  const pathname=usePathname();
  const {locale}=useLocale();
  const hash=useSyncExternalStore(subscribeHash,hashSnapshot,serverHash);
@@ -26,7 +26,7 @@ export function SiteNav() {
   {href:"/deals",label:labels.flights},
   {href:"/tanie-loty-na-weekend",label:labels.weekend},
   {href:"/destinations",label:labels.destinations},
-  {href:"/saved",label:labels.saved},
+  ...(exploreEnabled && (locale==="en" || locale==="pl") ? [{href:"/explore",label:locale==="pl"?"Atrakcje":"Explore"}] : []),{href:"/saved",label:labels.saved},
   {href:"/info/trip-budget",label:labels.budget},
  ];
  return <nav className="site-nav" aria-label={labels.main}>{links.map(link=>{

@@ -13,6 +13,7 @@ import {getMessages} from "../lib/i18n/messages";
 import {LocaleProvider} from "./components/locale-provider";
 import {PageTracker} from "./components/deal-view-tracker";
 import {SiteNav} from "./components/site-nav";
+import {exploreCopy} from "../lib/i18n/explore-copy";
 import {ConsentControls} from "./components/consent-controls";
 import "./globals.css";
 const bodyFont=localFont({src:"./fonts/DMSans.woff2",variable:"--font-body",display:"swap",weight:"100 1000"});
@@ -43,11 +44,13 @@ export default async function RootLayout({children}:Readonly<{children:React.Rea
     <body><LocaleProvider locale={locale} messages={getMessages(locale)}>
     <a className="skip-link" href="#content">{labels.skip}</a>
     <header className="page-shell site-header"><NavLink className="brand" href={localizedHref("/",locale)} aria-label={labels.home}><span className="brand-mark" aria-hidden="true">↗</span>HopTrip<span className="brand-dot" aria-hidden="true">.</span></NavLink>
-    <SiteNav/><Suspense fallback={null}><LanguageSwitcher/></Suspense></header>
+    <SiteNav exploreEnabled={process.env.EXPLORE_ENABLED==="true"}/><Suspense fallback={null}><LanguageSwitcher/></Suspense></header>
     <div id="privacy-panel" className="page-shell"/>
     <Suspense fallback={null}><PageTracker/></Suspense><div id="content" tabIndex={-1}>{children}</div>
     <footer className="page-shell site-footer"><div className="footer-intro"><span className="brand">HopTrip.</span><p>{text.disclosure}</p></div><nav className="footer-nav" aria-label={labels.info}>
       <NavLink href={localizedHref('/info',locale)}>{navigation[locale].howItWorks}</NavLink>
+      {process.env.EXPLORE_ENABLED==="true"&&(locale==='pl'||locale==='en')&&
+       <a href={localizedHref('/explore',locale)}>{exploreCopy[locale].title}</a>}
       <NavLink href={localizedHref("/city-break",locale)}>City break</NavLink><NavLink href={localizedHref("/tanie-loty-na-weekend",locale)}>{labels.weekend}</NavLink><NavLink href={localizedHref("/from/warszawa",locale)}>{labels.warsaw}</NavLink>
       <NavLink href={localizedHref("/saved",locale)}>{labels.saved}</NavLink>
       <NavLink href={localizedHref("/alerts",locale)}>{labels.alerts}</NavLink>

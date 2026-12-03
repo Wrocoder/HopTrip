@@ -21,6 +21,8 @@ import {DealViewTracker} from "../../components/deal-view-tracker";
 import {Outbound} from "../../components/outbound";
 import {ScoreDetails} from "../../components/score-details";
 import {DestinationGuides} from "../../components/destination-guides";
+import {ExploreGuideLink} from "../../components/explore-guide-link";
+import {loadFlightGuideLinks} from "../../../lib/explore-integration";
 import {DestinationActivities} from "../../components/destination-activities";
 import {TripEvents} from "../../components/trip-events";
 import {activitiesForDestination} from "../../../lib/destination-activities";
@@ -62,6 +64,7 @@ export default async function DealPage({params,searchParams,locale="pl"}:Props) 
   const back=searchReturnPath((await searchParams)?.returnTo);
   if(failed)return <main className="page-shell"><OfferState kind="error" heading="h1" title={stateText(locale,'Nie możemy teraz wczytać tej oferty.')} actions={<><a href={localizedHref(`/deals/${encodeURIComponent(slug)}${back==='/deals'?'':`?returnTo=${encodeURIComponent(back)}`}`,locale)}>{pl.retry}</a><Link prefetch={false} href={localizedHref(back,locale)}>{stateText(locale,'Wróć do katalogu lotów')}</Link></>}><p>{stateText(locale,'Oferty są chwilowo niedostępne. Spróbuj ponownie z tymi samymi warunkami.')}</p></OfferState></main>;
   if (!deal) notFound();
+  const exploreGuide=(await loadFlightGuideLinks([deal.destination_slug],locale)).get(deal.destination_slug);
   return <main className="page-shell trip-detail-page"><Link className="back-link" href={localizedHref(back,locale)}>← {pl.deals}</Link><TripDraftProvider key={deal.slug} tripId={deal.slug} initialInput={budgetForTrip(deal)} initialProvenance={offerBudgetProvenance(deal)} start={deal.trip_start} end={deal.trip_type==="ROUND_TRIP" ? deal.trip_end : ""} adultsOnly><article className="offer-detail">
     <DealViewTracker dealSlug={deal.slug}/>
     <header className="page-heading"><h1>{originLabel(deal.origin_city,deal.origin_code,locale)} ({deal.origin_code}) → {cityLabel(deal.destination_city,deal.destination_slug,locale)}<CountryFlag code={deal.destination_country_code} locale={locale}/></h1>
@@ -82,6 +85,7 @@ export default async function DealPage({params,searchParams,locale="pl"}:Props) 
     </section>
     <section id="trip-stay" tabIndex={-1} aria-labelledby="trip-stay-heading">
     <h2 id="trip-stay-heading">{tripSectionCopy[locale].stay}</h2>
+    {exploreGuide&&<p><ExploreGuideLink guide={exploreGuide} locale={locale} origin={deal.origin_code}/></p>}
     <TripAccommodation key={deal.slug} deal={deal}/>
     <DestinationActivities slug={deal.destination_slug} inTrip locale={locale}/>
     <TripEvents key={`events-${deal.slug}`} deal={deal} locale={locale} activitiesHref={activitiesForDestination(deal.destination_slug)?'#destination-activities':undefined}/>

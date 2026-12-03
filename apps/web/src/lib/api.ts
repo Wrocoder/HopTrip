@@ -4,7 +4,7 @@ import type {ConnectionAssessment} from './connections';
 import type {TripQuality} from './trip-quality';
 import type {DestinationTime} from './destination-time';
 import type {AirportContext} from './airport-context';
-import {isAirports,isAlertStatus,isDeal,isDealResults,isDeals,isDestinations} from './api-contract';
+import {isExploreGuide,isExploreCities,isExploreIndex,isFlightGuides,isAirports,isAlertStatus,isDeal,isDealResults,isDeals,isDestinations} from './api-contract';
 
 export type Component = {id:number; component_type:string; price_pln:string|null; available:boolean; reason:string; redirect_path:string|null; partner_name?:string|null};
 export type ScoreExplanation = {
@@ -75,9 +75,11 @@ export class ApiError extends Error { constructor(public status:number,public co
 function apiUrl(path:string) {
   return (process.env.HOPTRIP_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/,"") + path;
 }
-async function getJson<T>(path:string,valid:(value:unknown)=>value is T):Promise<T> {
+const OPTIONAL_LOOKUP_TIMEOUT_MS = 1200;
+
+async function getJson<T>(path:string,valid:(value:unknown)=>value is T,timeoutMs=8000):Promise<T> {
   let response:Response;
-  try {response=await fetch(apiUrl(path), {cache:"no-store", signal:AbortSignal.timeout(8000)});}
+  try {response=await fetch(apiUrl(path), {cache:"no-store", signal:AbortSignal.timeout(timeoutMs)});}
   catch(error){const timeout=error instanceof Error&&['TimeoutError','AbortError'].includes(error.name);
     throw new ApiError(timeout?504:0,timeout?'TIMEOUT':'NETWORK_ERROR');}
   if (!response.ok) {
@@ -133,6 +135,7 @@ export async function getDeal(slug:string):Promise<Deal|null> {
   catch(error) {if (error instanceof ApiError && error.status === 404) return null; throw error;}
 }
 export const getAirports = () => getJson("/api/v1/airports",isAirports);
+export const getExploreAirports = () => getJson("/api/v1/airports",isAirports,OPTIONAL_LOOKUP_TIMEOUT_MS);
 export const alertStatus = async () => {
   try {return await getJson("/api/v1/alerts/status",isAlertStatus);}
   catch {return {enabled:false,delivery_enabled:false};}
@@ -141,3 +144,32 @@ export const alertsEnabled = async () => (await alertStatus()).enabled;
 export const getDestinations = () => getJson("/api/v1/destinations",isDestinations);
 export const getDepartureDeals = (code:string) => getDeals({origin:code});
 export const getDestinationDeals = (slug:string) => getDeals({destination:slug});
+
+export type ExploreCity={id:number;name:string;slug:string;country:string;region:string};
+export type ExplorePhoto={
+ asset:string;author:string;source:string;license:string;license_url:string;
+ width:number;height:number;changed:'unmodified';
+};
+export type ExplorePlace={
+ id:string;name:string;summary:string;rank:number;latitude:number;longitude:number;
+ sources:{label:string;url:string}[];
+ photo?:ExplorePhoto|null;
+};
+export type ExploreGuide=ExploreCity & {
+ intro:string;items:ExplorePlace[];reviewed_at:string;destination_slug?:string|null;
+};
+export type FlightGuide=ExploreCity & {destination_slug:string};
+export type ExploreIndexEntry=Pick<ExploreCity,'country'|'slug'> & {modified_at:string};
+
+export const getExploreIndex = () => getJson('/api/v1/explore/index',isExploreIndex);
+export function getExploreGuide(key:string,locale:'pl'|'en'){
+ return getJson('/api/v1/explore/cities/'+key+'?locale='+locale,isExploreGuide);
+}
+export function searchExploreCities(q:string,locale:'pl'|'en'){
+ return getJson('/api/v1/explore/cities?'+new URLSearchParams({locale,q}),isExploreCities);
+}
+export function getFlightGuides(destinationSlugs:readonly string[],locale:'pl'|'en'){
+ const query = new URLSearchParams({locale});
+ for (const slug of destinationSlugs) query.append('destination',slug);
+ return getJson('/api/v1/explore/flight-guides?'+query,isFlightGuides,OPTIONAL_LOOKUP_TIMEOUT_MS);
+}

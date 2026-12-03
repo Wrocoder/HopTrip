@@ -8,6 +8,8 @@ import {loadDestinationPage} from '../../../lib/destination-page';
 import {destinationPresentation} from '../../../lib/destination-presentation';
 import {DealGrid} from "../../components/catalog";
 import {DestinationGuides} from "../../components/destination-guides";
+import {ExploreGuideLink} from "../../components/explore-guide-link";
+import {loadFlightGuideLinks} from "../../../lib/explore-integration";
 import {DestinationPlanning} from '../../components/destination-planning';
 import {DestinationRecovery} from '../../components/destination-recovery';
 import {destinationRecoveryThreshold,loadDestinationRecovery} from '../../../lib/destination-recovery';
@@ -47,12 +49,17 @@ export default async function RoutePage({params,locale="pl"}:Props) {
   if(data.status==='UNAVAILABLE')return <ApiUnavailable locale={locale} path={path}/>;
   if(data.status!=='READY')notFound();
   const {record,destinations,deals,offersUnavailable}=data;
-  const recovery=offersUnavailable||deals.length<=destinationRecoveryThreshold?await loadDestinationRecovery(record,destinations):null;
+  const [recovery,exploreGuides]=await Promise.all([
+    offersUnavailable||deals.length<=destinationRecoveryThreshold?loadDestinationRecovery(record,destinations):null,
+    loadFlightGuideLinks([record.slug],locale),
+  ]);
+  const exploreGuide=exploreGuides.get(record.slug);
   const page=landingPage(`/destinations/${value}`,locale),messages=getMessages(locale),copy=destinationCopy[locale];
   const search=localizedHref(`/deals?destination=${encodeURIComponent(value)}`,locale);
   return <main className="page-shell"><header className="page-heading"><p className="eyebrow">{messages.destinations}</p><h1>{destinationLabel(record,locale)}</h1>
     <p className="lead">{page?.description ?? destinationPresentation(record,locale).description}</p>
-    <p><a className="text-link" data-destination-search href={search}>{copy.search}</a></p></header>
+    <p><a className="text-link" data-destination-search href={search}>{copy.search}</a></p>
+    {exploreGuide && <p><ExploreGuideLink guide={exploreGuide} locale={locale}/></p>}</header>
     <DestinationGuides slug={value} locale={locale} summaries/>
     <DestinationPlanning destination={record} locale={locale}/>
     <nav className="route-link-grid" aria-label={landingText(locale,"Wybierz długość pobytu")}><Link href={localizedHref(`/city-break?destination=${encodeURIComponent(value)}`,locale)}>{landingText(locale,"Loty na 2–4 noce")}</Link><Link href={localizedHref(`/tanie-loty-na-weekend?destination=${encodeURIComponent(value)}`,locale)}>{landingText(locale,"Loty na weekend")}</Link>{value==="rome" && <Link href={localizedHref('/routes/krakow-rome',locale)}>{landingText(locale,'Loty Kraków — Rzym')}</Link>}</nav>

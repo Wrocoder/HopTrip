@@ -74,6 +74,8 @@ def _percent(numerator: int, denominator: int) -> Decimal:
 
 @router.post("/analytics/events", response_model=AnalyticsEventAccepted, status_code=202)
 def record_event(payload: AnalyticsEventCreate, db: Session = Depends(get_db)):
+    if payload.explore and not get_settings().explore_enabled:
+        raise HTTPException(404)
     deal_id = None
     if payload.deal_slug:
         deal_id = db.scalar(select(Deal.id).where(Deal.slug == payload.deal_slug))
@@ -83,8 +85,12 @@ def record_event(payload: AnalyticsEventCreate, db: Session = Depends(get_db)):
     metadata: dict[str, Any] = {
         k: str(v)[:80] for k, v in payload.metadata.items() if k == "campaign" and v in ("hoptrip-launch", "wro-weekend", "test")
     }
-    if payload.metadata.get("page_type") in {"home", "catalog", "city_break", "weekend", "origin", "destination", "route", "deal", "budget", "saved_trip", "saved", "alerts", "guide"}:
-        metadata["page_type"] = payload.metadata["page_type"]
+    page_type = payload.metadata.get("page_type")
+    if isinstance(page_type, str) and page_type in {
+        "home", "catalog", "city_break", "weekend", "origin", "destination", "route",
+        "deal", "budget", "saved_trip", "saved", "alerts", "guide", "explore", "explore_city",
+    }:
+        metadata["page_type"] = page_type
     locale = payload.metadata.get("locale")
     if isinstance(locale, str) and locale in get_args(AnalyticsLocale):
         metadata["locale"] = locale
@@ -105,6 +111,8 @@ def record_event(payload: AnalyticsEventCreate, db: Session = Depends(get_db)):
         metadata["partner"] = payload.partner.model_dump()
     if payload.filter:
         metadata["filter"] = payload.filter.model_dump()
+    if payload.explore:
+        metadata["explore"] = payload.explore.model_dump(exclude_none=True)
     event = AnalyticsEvent(
         event_id=payload.event_id,
         event_name=payload.event_name,
@@ -175,8 +183,12 @@ def analytics_summary(
     by_category: dict[str, Decimal] = {}
     by_deal: dict[str, Decimal] = {}
     activity_groups: dict[tuple, dict] = {}
+    explore_zero_result_searches = 0
     for event in events:
         by_event[event.event_name] = by_event.get(event.event_name, 0) + 1
+        if (event.event_name == "EXPLORE_SEARCH"
+                and event.metadata_json.get("explore", {}).get("result_count") == 0):
+            explore_zero_result_searches += 1
         if event.event_name == "ACTIVITY_CLICK" and (activity := event.metadata_json.get("activity")):
             key = tuple(activity[field] for field in ("city", "activity_id", "page", "link_kind"))
             group = activity_groups.setdefault(key, {**activity, "clicks": 0, "sessions": set()})
@@ -202,6 +214,7 @@ def analytics_summary(
         ],
         total_events=len(events),
         by_event=by_event,
+        explore_zero_result_searches=explore_zero_result_searches,
         total_sessions=len(sessions),
         total_deal_views=len(views),
         total_affiliate_clicks=len(clicks),

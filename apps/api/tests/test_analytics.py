@@ -1,3 +1,5 @@
+import pytest
+from app.config import get_settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
@@ -49,3 +51,70 @@ def test_analytics_rejects_unknown_event_name() -> None:
         json={"event_name": "USER_EMAIL", "anonymous_session_id": "session-1234"},
     )
     assert response.status_code == 422
+
+
+@pytest.fixture
+def explore_analytics_client(api_client):
+    # Keep these requests out of the default peer's shared rate-limit bucket.
+    with TestClient(api_client.app, client=("explore-analytics-test", 50000)) as client:
+        yield client
+
+
+@pytest.mark.parametrize(("name", "context"), [
+    ("EXPLORE_SEARCH", {"result_count": 0, "search_kind": "form"}),
+    ("EXPLORE_CITY_VIEW", {"city_id": 1, "entry": "destination"}),
+    ("EXPLORE_ATTRACTION_SELECT", {"city_id": 1, "place_id": "test-0", "rank": 1}),
+    ("EXPLORE_MAP_OPEN", {"city_id": 1, "map_trigger": "button"}),
+    ("EXPLORE_GOOGLE_MAPS_CLICK", {"city_id": 1, "place_id": "test-0", "rank": 1}),
+    ("EXPLORE_FLIGHT_CTA_CLICK", {"city_id": 1, "flight_kind": "city", "placement": "guide_header"}),
+])
+def test_explore_analytics_stores_bounded_context(
+    explore_analytics_client, isolated_db, monkeypatch, name, context,
+):
+    monkeypatch.setattr(get_settings(), "explore_enabled", True)
+    payload = {
+        "event_name": name, "anonymous_session_id": "synthetic-session",
+        "explore": context, "metadata": {
+            "locale": "en", "page_type": "explore", "referrer": "https://example.test?private=1",
+        },
+    }
+    response = explore_analytics_client.post("/api/v1/analytics/events", json=payload)
+    assert response.status_code == 202
+    event = isolated_db.scalars(select(AnalyticsEvent)).one()
+    assert event.metadata_json == {"locale": "en", "page_type": "explore", "explore": context}
+    summary = explore_analytics_client.get("/api/v1/admin/analytics/summary", headers={
+        "X-Admin-Token": get_settings().admin_token,
+    }).json()
+    assert summary["by_event"][name] == 1
+    assert summary["explore_zero_result_searches"] == (1 if name == "EXPLORE_SEARCH" else 0)
+
+
+@pytest.mark.parametrize("context", [
+    {"result_count": 0, "search_kind": "form", "q": "private text"},
+    {"result_count": 0, "search_kind": "form", "latitude": 51.1},
+    {"result_count": 0, "search_kind": "form", "city_id": None},
+    {"result_count": "0", "search_kind": "form"},
+    {"result_count": 21, "search_kind": "form"},
+    {"result_count": -1, "search_kind": "form"},
+    {"result_count": 0, "search_kind": "invalid"},
+    {"search_kind": "form"},
+    None,
+])
+def test_explore_analytics_rejects_unexpected_context(explore_analytics_client, monkeypatch, context):
+    monkeypatch.setattr(get_settings(), "explore_enabled", True)
+    assert explore_analytics_client.post("/api/v1/analytics/events", json={
+        "event_name": "EXPLORE_SEARCH", "anonymous_session_id": "synthetic-session",
+        "explore": context,
+    }).status_code == 422
+
+
+def test_explore_analytics_flag_and_event_boundary(explore_analytics_client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "explore_enabled", False)
+    payload = {
+        "event_name": "EXPLORE_CITY_VIEW", "anonymous_session_id": "synthetic-session",
+        "explore": {"city_id": 1, "entry": "direct"},
+    }
+    assert explore_analytics_client.post("/api/v1/analytics/events", json=payload).status_code == 404
+    assert explore_analytics_client.post("/api/v1/analytics/events", json={
+        **payload, "event_name": "PAGE_VIEW",
+    }).status_code == 422

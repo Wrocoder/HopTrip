@@ -1,3 +1,4 @@
+from app.models import explore as explore
 from app.models.affiliate import AffiliateProgram, AffiliateProvider, ProviderCapability
 from app.models.affiliate_click import AffiliateClick
 from app.models.alert import AlertDelivery, DealAlert
