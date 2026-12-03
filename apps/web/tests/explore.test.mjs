@@ -36,6 +36,20 @@ test('map config defaults off and accepts only explicitly attributed HTTPS XYZ t
  assert.equal(tileProvider({...env,EXPLORE_MAP_ATTRIBUTION:''}),null);
 });
 
+test('Geoapify raster styles include linked data-source credits',()=>{
+ const env = {
+  EXPLORE_MAP_ENABLED:'true',
+  EXPLORE_MAP_ATTRIBUTION:'Powered by Geoapify',
+  EXPLORE_MAP_ATTRIBUTION_URL:'https://www.geoapify.com/',
+ };
+ const creditsFor = style => tileProvider({
+  ...env,EXPLORE_MAP_TILE_URL:`https://maps.geoapify.com/v1/tile/${style}/{z}/{x}/{y}.png?apiKey=public`,
+ }).dataAttributions;
+ const osm = {label:'© OpenStreetMap contributors',url:'https://www.openstreetmap.org/copyright'};
+ assert.deepEqual(creditsFor('osm-carto'),[osm]);
+ assert.deepEqual(creditsFor('osm-bright'),[osm,{label:'© OpenMapTiles',url:'https://openmaptiles.org/'}]);
+});
+
 test('flight links carry only active departure choices and a mapped destination',()=>{
  assert.equal(requestedFlightOrigin(undefined,' krk '),'KRK');
  assert.equal(requestedFlightOrigin('','KRK'),'');

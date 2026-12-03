@@ -5,7 +5,12 @@ import type {Locale} from './i18n/config';
 
 export type ExploreLocale = 'pl' | 'en';
 export type MapPoint = {id:string; rank:number; name:string; latitude:number; longitude:number};
-export type TileProvider = {template:string; attribution:string; attributionUrl:string};
+export type TileProvider = {
+ template:string;
+ attribution:string;
+ attributionUrl:string;
+ dataAttributions?: {label:string; url:string}[];
+};
 
 export function cityGuideHref(city:{country:string;slug:string},locale:ExploreLocale,origin?:string):string {
  const query = origin ? '?'+new URLSearchParams({origin}) : '';
@@ -58,5 +63,14 @@ export function tileProvider(env:NodeJS.ProcessEnv):TileProvider|null {
  if (!testUrl || !parts || !attributionUrl || !attribution || attribution.length>200 ||
      /[{}]/.test(parts[1]+(parts[3]??'')+parts[2].replace(/\{[zxy]\}/g,'')) ||
      !['{z}','{x}','{y}'].every(part=>parts[2].includes(part))) return null;
- return {template,attribution,attributionUrl:attributionUrl.href};
+ const provider:TileProvider = {template,attribution,attributionUrl:attributionUrl.href};
+ if (testUrl.hostname==='maps.geoapify.com') {
+  provider.dataAttributions = [
+   {label:'© OpenStreetMap contributors',url:'https://www.openstreetmap.org/copyright'},
+  ];
+  if (!testUrl.pathname.startsWith('/v1/tile/osm-carto/')) {
+   provider.dataAttributions.push({label:'© OpenMapTiles',url:'https://openmaptiles.org/'});
+  }
+ }
+ return provider;
 }

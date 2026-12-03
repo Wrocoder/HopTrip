@@ -86,6 +86,9 @@ export function ExploreMap({points,provider,locale,selected,onSelect}:{
   <div ref={container} className={styles.map} aria-label={copy.map+' · '+provider.attribution}
    role="group" data-map-status={status}/>
   {status!=='ready' && <p role="status">{status==='loading'?copy.loadingMap:copy.mapError}</p>}
-  <p className={styles.attribution}><a href={provider.attributionUrl}>{provider.attribution}</a></p>
+  <p className={styles.attribution}>
+   <a href={provider.attributionUrl}>{provider.attribution}</a>
+   {provider.dataAttributions?.map(({label,url})=><span key={url}> · <a href={url}>{label}</a></span>)}
+  </p>
  </>;
 }

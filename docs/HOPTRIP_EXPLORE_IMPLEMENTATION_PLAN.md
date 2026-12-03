@@ -1,9 +1,9 @@
 # HopTrip Explore — Implementation Master Plan
 
-**Version:** 1.0 · 2026-12-01  
-**Status:** Proposed / ready for repository audit  
-**Product:** HopTrip.pl → Explore  
-**Audience:** project owner, Codex, developers  
+- **Version:** 1.0 · 2026-12-01
+- **Status:** Proposed / ready for repository audit
+- **Product:** HopTrip.pl → Explore
+- **Audience:** project owner, Codex, developers
 **Suggested repository path:** `docs/HOPTRIP_EXPLORE_IMPLEMENTATION_PLAN.md`
 
 ## 0. Instructions for Codex
