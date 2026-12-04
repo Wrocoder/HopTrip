@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {cityGuideHref,exploreFlightsHref,googleMapsHref,requestedFlightOrigin,tileProvider} from '../src/lib/explore.ts';
+import {cityGuideHref,exploreFlightsHref,googleMapsHref,guideBudgetHref,guideFlightLocale,requestedFlightOrigin,tileProvider} from '../src/lib/explore.ts';
+import {searchReturnFilters} from '../src/lib/search-context.ts';
 
 test('city route and Google Maps search preserve locale and coordinate order',()=>{
  assert.equal(cityGuideHref({country:'it',slug:'rome'},'en'),'/en/explore/it/rome');
@@ -61,4 +62,27 @@ test('flight links carry only active departure choices and a mapped destination'
  assert.equal(exploreFlightsHref('rome','ZZZ',['KRK'],'en'),'/en/deals?destination=rome');
  assert.equal(exploreFlightsHref(null,'KRK',['KRK'],'en'),'/en/deals?origin=KRK');
  assert.equal(cityGuideHref({country:'it',slug:'rome'},'en','KRK'),'/en/explore/it/rome?origin=KRK');
+});
+
+test('guide journeys keep supported filters, return language and safe offer context',()=>{
+ const city={country:'it',slug:'rome'};
+ const returnTo='/deals?origin=WMI,WAW&destination=rome&budget=210&sort=departure&offset=12&round_trip=true';
+ const expected='/deals?origin=WAW%2CWMI&destination=rome&budget=210&offset=12&sort=departure&round_trip=true';
+ const href=new URL(cityGuideHref(city,'en','WAW,WMI',{returnTo:returnTo+'&private=ignore',offer:'round-trip',flightLocale:'ru'}),'https://example.test');
+ assert.equal(href.pathname,'/en/explore/it/rome');
+ assert.equal(href.searchParams.get('returnTo'),expected);
+ assert.equal(href.searchParams.get('offer'),'round-trip');
+ assert.equal(guideFlightLocale('en',href.searchParams.get('flightLocale')),'ru');
+ assert.equal(guideFlightLocale('pl','ru'),'pl');
+ assert.equal(guideFlightLocale('en',['ru']),'en');
+ const context=searchReturnFilters(returnTo);
+ assert.equal(exploreFlightsHref('rome','WAW,WMI',['WAW','WMI'],'ru',context),'/ru'+expected);
+ assert.equal(exploreFlightsHref('prague','WAW,WMI',['WAW','WMI'],'ru',context),
+  '/ru/deals?origin=WAW%2CWMI&destination=prague&budget=210&sort=departure&round_trip=true');
+ assert.equal(exploreFlightsHref('rome','WAW,WMI',['WAW'],'ru',context),
+  '/ru/deals?destination=rome&budget=210&sort=departure&round_trip=true');
+ assert.equal(guideBudgetHref('round-trip',returnTo,'ru'),'/ru/deals/round-trip?'+new URLSearchParams({returnTo:expected})+'#calculator');
+ assert.equal(guideBudgetHref('round-trip','//example.test','uk'),'/uk/deals/round-trip#calculator');
+ assert.equal(guideBudgetHref('../outside',returnTo,'ru'),undefined);
+ assert.equal(cityGuideHref(city,'en',undefined,{returnTo:'//example.test',offer:'../outside'}),'/en/explore/it/rome');
 });

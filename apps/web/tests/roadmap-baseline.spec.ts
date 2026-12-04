@@ -9,7 +9,7 @@ test('airport preference survives navigation, the shared home control and reload
  await page.goto('/');
  const origin=page.getByRole('combobox',{name:'Skąd',exact:true});
  await origin.fill('WRO');
- await page.getByRole('button',{name:'Znajdź tani lot',exact:true}).click();
+ await page.getByRole('button',{name:'Szukaj lotów',exact:true}).click();
  await expect(page).toHaveURL(/\/deals\?origin=WRO/);
  expect((await context.cookies()).find(cookie=>cookie.name==='hoptrip.origin.v1')).toMatchObject({value:'WRO',httpOnly:true,path:'/'});
  await page.goto('/');

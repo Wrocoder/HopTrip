@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
+import {revealCatalogFilters} from './filter-helpers';
 import AxeBuilder from '@axe-core/playwright';
 import {localizedHref} from '../src/lib/i18n/routing';
 import {getMessages} from '../src/lib/i18n/messages';
@@ -11,6 +12,7 @@ test.beforeEach(async({page,request})=>{
 });
 test.afterEach(async({request})=>{await request.post(`${fixture}/__test__/weekend-fixtures?enabled=false`);});
 async function apply(page:Page,name:string){
+ await revealCatalogFilters(page);
  const response=page.waitForResponse(r=>r.request().method()==='POST'&&!!r.request().headers()['next-action']);
  await page.locator('.filters').getByRole('button',{name,exact:true}).click();await response;
  await expect(page.locator('.filters')).toHaveAttribute('aria-busy','false');
@@ -20,6 +22,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: exact modes,
  const c=weekendCopy[locale],m=getMessages(locale);
  const url=localizedHref('/deals?destination=weekend-fixture&departure_from=2030-11-01&budget=220&sort=price&weekend_mode=calendar-v1',locale);
  await page.goto(url);
+ await revealCatalogFilters(page);
  await expect(page.locator('.deal-card')).toHaveCount(4);
  const monday=page.locator('.deal-card').filter({has:page.locator('a[href*="/deals/weekend-fixture-monday"]')});
  await expect(monday.locator('.home-arrival')).toContainText('+1');
@@ -30,6 +33,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: exact modes,
  await apply(page,m.filter);
  await expect(page.locator('.deal-card')).toHaveCount(1);
  await expect(page.locator('.deal-card a.deal-card-link')).toHaveAttribute('href',/weekend-fixture-evening/);
+ await revealCatalogFilters(page);
  await page.locator('[name="work_start"]').fill('06:00');await page.locator('[name="work_end"]').fill('07:00');
  await apply(page,m.filter);await expect(page.locator('.deal-card')).toHaveCount(2);
  await page.reload();await expect(page.locator('[name="work_end"]')).toHaveValue('07:00');
@@ -37,6 +41,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: exact modes,
  expect(new URL(page.url()).searchParams.get('work_end')).toBe('07:00');
  expect(new URL(page.url()).searchParams.get('budget')).toBe('220');
  await page.goBack();await expect(page.locator('[name="duration_min"]')).toHaveValue('');
+ await revealCatalogFilters(page);
  await page.locator('select[name="weekend_mode"]').selectOption('flexible-v1');await apply(page,m.filter);
  await expect(page.locator('.deal-card')).toHaveCount(5);
  expect(new URL(page.url()).searchParams.has('work_end')).toBe(false);
@@ -51,6 +56,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: exact modes,
  await page.goto(localizedHref('/tanie-loty-na-weekend?destination=weekend-fixture&departure_from=2030-11-01',locale));
  await expect(page.locator('select[name="weekend_mode"]')).toHaveValue('legacy');
  await expect(page.locator('.deal-card')).toHaveCount(4);
+ await revealCatalogFilters(page);
  await page.locator('select[name="weekend_mode"]').selectOption('');await apply(page,m.filter);
  expect(new URL(page.url()).pathname).toBe(localizedHref('/deals',locale));
 });

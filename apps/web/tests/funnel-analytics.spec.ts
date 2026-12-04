@@ -1,4 +1,5 @@
 import {localOutbound} from './local-outbound';
+import {revealCatalogFilters} from './filter-helpers';
 import {test,expect} from "@playwright/test";
 
 test("search funnel respects consent, validates payloads and categorizes partner clicks",async({page,context})=>{
@@ -17,6 +18,7 @@ test("search funnel respects consent, validates payloads and categorizes partner
  });
  await page.goto("/deals");
  await page.getByRole("button",{name:"Odrzuć opcjonalne",exact:true}).click();
+ await revealCatalogFilters(page);
  await page.getByRole("button",{name:"Loty do 300 zł",exact:true}).click();
  await expect(page).toHaveURL(/budget=300/);
  expect(events).toEqual([]);
@@ -26,6 +28,7 @@ test("search funnel respects consent, validates payloads and categorizes partner
  await page.getByRole("button",{name:"Zapisz wybór",exact:true}).click();
  await expect.poll(()=>events.filter(e=>e.event_name==="SEARCH_RESULT").length).toBe(1);
  expect(events.find(e=>e.event_name==="SEARCH_RESULT")?.search?.result_count).toBe(12);
+ await revealCatalogFilters(page);
  await page.locator('input[name="budget"]').fill("1");
  await page.getByRole("button",{name:"Filtruj",exact:true}).click();
  await expect.poll(()=>events.some(e=>e.event_name==="SEARCH" && e.search?.filters.budget==="1")).toBeTruthy();
@@ -53,6 +56,7 @@ test("search funnel respects consent, validates payloads and categorizes partner
  const before=events.filter(e=>["SEARCH","SEARCH_RESULT","PARTNER_CLICK"].includes(e.event_name)).length;
  await openPopup(page.getByRole("link",{name:/Sprawdź daty i cenę w Tiqets: Casa/}));
  await page.goto("/deals");
+ await revealCatalogFilters(page);
  await page.getByRole("button",{name:"2–3 noce",exact:true}).click();
  await expect(page).toHaveURL(/duration_min=2/);
  expect(events.filter(e=>["SEARCH","SEARCH_RESULT","PARTNER_CLICK"].includes(e.event_name))).toHaveLength(before);

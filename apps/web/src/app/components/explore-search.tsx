@@ -55,15 +55,15 @@ export function ExploreSearch({initialQuery,action,locale}:{
  return <form className={styles.search} method="get" action={action} role="search">
   <div className={styles.searchField}>
    <label htmlFor={id}>{copy.city}</label>
-   <input {...combo.inputProps} id={id} name="q" maxLength={100} value={value}
+   <input {...combo.inputProps} id={id} name="q" maxLength={100} value={value} placeholder={copy.placeholder}
     onFocus={()=>{setFocused(true);combo.inputProps.onFocus();}}
     onBlur={()=>{setFocused(false);combo.close();}}
     onChange={event=>{setValue(event.target.value);combo.change(event.target.value);}}/>
    <ComboboxOptions id={id} label={copy.suggestions} options={options} active={combo.active}
     expanded={combo.expanded} onChoose={combo.choose} optionKey={item=>item.id}
     optionLabel={item=><><strong>{item.name}</strong> · {item.region}, {countryLabel(item.country,locale) ?? item.country.toUpperCase()}</>}/>
-   <span role="status" className={styles.searchStatus}>{hint}</span>
   </div>
   <button className="button" type="submit">{copy.search}</button>
+  <span role="status" className={styles.searchStatus}>{hint}</span>
  </form>;
 }

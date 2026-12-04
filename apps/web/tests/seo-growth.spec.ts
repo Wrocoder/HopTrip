@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {revealCatalogFilters} from './filter-helpers';
 
 test.beforeEach(async({request})=>{expect((await request.post('http://127.0.0.1:8100/__test__/growth')).ok()).toBe(true);});
 test.afterEach(async({request})=>{await request.delete('http://127.0.0.1:8100/__test__/growth');});
@@ -9,12 +10,13 @@ test('city break keeps dates, origin, sorting, pagination and back; empty state 
  await expect(page.locator('h1')).toHaveText('City break na 2–4 noce');
  await expect(page.locator('.deal-card')).toHaveCount(12);
  await expect(page.locator('input[name="duration_min"]')).toHaveValue('2');
+ await revealCatalogFilters(page);
  const advanced=page.locator('.advanced-filters');
  if(!await advanced.evaluate(node=>(node as HTMLDetailsElement).open))await advanced.locator('summary').click();
  await page.locator('[name="departure_from"]').fill('2030-05-03');
  await page.locator('[name="departure_to"]').fill('2030-05-03');
- await page.locator('[name="sort"]').selectOption('price');
- await expect(page).toHaveURL(/city-break\?origin=KRK&departure_from=2030-05-03&departure_to=2030-05-03&sort=price/);
+ await page.locator('[name="sort"]').selectOption('departure');
+ await expect(page).toHaveURL(/city-break\?origin=KRK&departure_from=2030-05-03&departure_to=2030-05-03&sort=departure/);
  await page.locator('.pagination a').filter({hasText:'Następna'}).click();
  await expect(page).toHaveURL(/offset=12/);
  await expect(page.locator('.deal-card')).toHaveCount(3);
@@ -30,6 +32,7 @@ test('city break keeps dates, origin, sorting, pagination and back; empty state 
  await expect(page.locator('#budget-flight')).toHaveValue('112.00');
  await page.goBack();
  await expect(page).toHaveURL(/offset=12/);
+ await revealCatalogFilters(page);
  await page.locator('[name="budget"]').fill('1');
  await page.getByRole('button',{name:'Filtruj',exact:true}).click();
  await expect(page.locator('.offer-state[data-state="empty"]')).toContainText('Brak aktualnych ofert');
@@ -42,10 +45,12 @@ test('Warsaw union, individual airports, weekend and route constraints',async({p
  await expect(page.locator('.deal-card')).toHaveCount(2);
  await expect(page.locator('.deal-origin').nth(0)).toContainText('WAW');
  await expect(page.locator('.deal-origin').nth(1)).toContainText('WMI');
+ await revealCatalogFilters(page);
  await page.locator('[name="origin"]').selectOption('WMI');
  await page.getByRole('button',{name:'Filtruj',exact:true}).click();
  await expect(page.locator('.deal-card')).toHaveCount(1);
  await expect(page.locator('.deal-origin')).toContainText('WMI');
+ await revealCatalogFilters(page);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(await page.locator('[name="origin"]').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
  expect((await page.locator('[name="origin"]').boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -85,7 +90,12 @@ test('budget and successful save count once; storage failure and rejected confir
  await expect.poll(()=>events.filter(e=>e.event_name==='BUDGET_USE').length).toBe(1);
  await page.getByRole('button',{name:'Zapisz wyjazd',exact:true}).click();
  await expect.poll(()=>events.filter(e=>e.event_name==='TRIP_SAVE').length).toBe(1);
+ await expect(page).toHaveURL(/\/trip#local=/);
+ await page.goto('/deals/growth-0');
+ await expect(page.locator('#budget-food')).toHaveValue('50');
  await page.getByRole('button',{name:'Zapisz wyjazd',exact:true}).click();
+ await expect(page).toHaveURL(/\/trip#local=/);
+ await page.goto('/deals/growth-0');
  await page.locator('#budget-food').fill('60');
  await page.evaluate(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key.includes('saved'))throw new Error('blocked');original.call(this,key,value);};});
  await page.getByRole('button',{name:'Zapisz wyjazd',exact:true}).click();

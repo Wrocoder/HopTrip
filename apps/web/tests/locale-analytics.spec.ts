@@ -1,3 +1,4 @@
+import {selectLanguage} from './header-helpers';
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {localizedHref} from '../src/lib/i18n/routing';
@@ -25,7 +26,7 @@ test('wire language follows rendered routes and the language switcher, independe
   await page.goto(localizedHref('/saved?utm_source=newsletter&utm_campaign=test&private=synthetic-secret',locale));await expect(page.locator('html')).toHaveAttribute('lang',locale);await expect.poll(()=>events.length).toBe(index+1);await flush();
   expect(events[index].metadata).toEqual({page_type:'saved',campaign:'test',locale,viewport:expect.stringMatching(/^(small|medium|large)$/)});expect(events[index].source).toBe('newsletter');
  }
- await page.locator('.language-switcher a[lang="en"]').click();await expect(page.locator('html')).toHaveAttribute('lang','en');await expect.poll(()=>events.length).toBe(5);await flush();
+ await selectLanguage(page,page.locator('.language-switcher a[lang="en"]'));await expect(page.locator('html')).toHaveAttribute('lang','en');await expect.poll(()=>events.length).toBe(5);await flush();
  expect(events[4].metadata.locale).toBe('en');expect(await page.evaluate(()=>navigator.language)).toBe('de-DE');
  expect(new Set(events.map(e=>e.anonymous_session_id)).size).toBe(1);expect(events.every(e=>e.event_name==='PAGE_VIEW')).toBe(true);expect(JSON.stringify(events)).not.toMatch(/synthetic-secret|userAgent|Accept-Language|navigator/);
  writeFileSync(info.outputPath('locale.json'),JSON.stringify({renderedAndWireLanguages:events.map(e=>e.metadata.locale),browserLanguage:'de-DE',distinctSessions:1,statuses:202},null,2));

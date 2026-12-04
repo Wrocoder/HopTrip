@@ -16,12 +16,15 @@ export type ExploreEvents={
  EXPLORE_MAP_OPEN:{city_id:number;map_trigger:'button'|'place'};
  EXPLORE_GOOGLE_MAPS_CLICK:ExplorePlaceContext;
  EXPLORE_FLIGHT_CTA_CLICK:{city_id:number;flight_kind:'city'|'catalog';placement:'guide_header'};
+ EXPLORE_CITY_CARD_CLICK:{city_id:number};
+ EXPLORE_FLIGHT_TO_GUIDE:{city_id:number};
 };
 export const exploreEvents=[
  'EXPLORE_SEARCH','EXPLORE_CITY_VIEW','EXPLORE_ATTRACTION_SELECT',
  'EXPLORE_MAP_OPEN','EXPLORE_GOOGLE_MAPS_CLICK','EXPLORE_FLIGHT_CTA_CLICK',
+ 'EXPLORE_CITY_CARD_CLICK','EXPLORE_FLIGHT_TO_GUIDE',
 ] as const satisfies readonly (keyof ExploreEvents)[];
-export const analyticsEvents=["PAGE_VIEW","DEAL_IMPRESSION","DEAL_VIEW","SEARCH","FILTER_USE","ACTIVITY_CLICK","SEARCH_RESULT","PARTNER_CLICK","BUDGET_USE","TRIP_SAVE","ALERT_CONFIRMED","TRIP_REMOVE","EVENT_CLICK","ALERT_STARTED","TRIP_UPDATE","DEAL_DETAILS_OPEN","BUDGET_CALCULATED",...exploreEvents] as const;
+export const analyticsEvents=["PAGE_VIEW","DEAL_IMPRESSION","DEAL_VIEW","DEAL_CARD_CLICK","SEARCH","FILTER_USE","ACTIVITY_CLICK","SEARCH_RESULT","PARTNER_CLICK","BUDGET_USE","TRIP_SAVE","ALERT_CONFIRMED","TRIP_REMOVE","EVENT_CLICK","ALERT_STARTED","TRIP_UPDATE","DEAL_DETAILS_OPEN","BUDGET_CALCULATED",...exploreEvents] as const;
 export type AnalyticsEventName=typeof analyticsEvents[number];
 export type EventContext={search?:SearchContext;partner?:PartnerContext;filter?:FilterContext;explore?:ExploreEvents[keyof ExploreEvents]};
 export type AnalyticsViewport='small'|'medium'|'large';

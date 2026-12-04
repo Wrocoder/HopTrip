@@ -2,9 +2,10 @@ import 'server-only';
 
 import {cookies} from 'next/headers';
 import {getExploreAirports,getFlightGuides,type FlightGuide} from './api';
-import {exploreFlightsHref,exploreLocale,requestedFlightOrigin,type ExploreLocale} from './explore';
+import {exploreFlightsHref,exploreLocale,requestedFlightOrigin} from './explore';
 import type {Locale} from './i18n/config';
 import {originPreferenceCookie} from './origin-preference';
+import {searchReturnFilters} from './search-context';
 
 export async function loadFlightGuideLinks(
  destinations:readonly string[],locale:Locale,
@@ -21,10 +22,12 @@ export async function loadFlightGuideLinks(
 }
 
 export async function loadExploreFlightsHref(
- destination:string|null|undefined,explicitOrigin:unknown,locale:ExploreLocale,
+ destination:string|null|undefined,explicitOrigin:unknown,locale:Locale,returnTo?:unknown,
 ):Promise<string> {
- const stored = explicitOrigin===undefined ? (await cookies()).get(originPreferenceCookie)?.value : undefined;
- const origin = requestedFlightOrigin(explicitOrigin,stored);
+ const context=searchReturnFilters(returnTo);
+ const selectedOrigin=explicitOrigin===undefined?context.origin:explicitOrigin;
+ const stored = selectedOrigin===undefined ? (await cookies()).get(originPreferenceCookie)?.value : undefined;
+ const origin = requestedFlightOrigin(selectedOrigin,stored);
  const airports = origin ? await getExploreAirports().catch(()=>[]) : [];
- return exploreFlightsHref(destination,origin,airports.map(airport=>airport.iata_code),locale);
+ return exploreFlightsHref(destination,origin,airports.map(airport=>airport.iata_code),locale,context);
 }

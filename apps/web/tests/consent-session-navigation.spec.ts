@@ -1,3 +1,4 @@
+import {revealSiteLinks,selectLanguage} from './header-helpers';
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {localizedHref} from '../src/lib/i18n/routing';
@@ -73,10 +74,11 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: accepted ses
 
 test('client navigation and real language-switcher full navigations keep one session',async({page},info)=>{
  const {events,views,flush}=await setup(page);await page.goto('/saved?utm_source=newsletter&utm_campaign=test');await expect.poll(()=>views().length).toBe(1);await flush();const first=views()[0].anonymous_session_id,document=await documentId(page);
+ await revealSiteLinks(page,true);
  await page.getByRole('navigation',{name:navigation.pl.main,exact:true}).getByRole('link',{name:navigation.pl.budget,exact:true}).click();await expect(page).toHaveURL(/\/info\/trip-budget$/);await expect.poll(()=>views().length).toBe(2);await flush();expect(await documentId(page)).toBe(document);
  let previous=document;
  for(const [index,locale] of (['en','ru','uk','pl'] as const).entries()){
-  await page.locator(`.language-switcher a[lang="${locale}"]`).click();await expect(page).toHaveURL(new RegExp(localizedHref('/info/trip-budget',locale)+'$'));await expect.poll(()=>views().length).toBe(index+3);await flush();
+  await selectLanguage(page,page.locator(`.language-switcher a[lang="${locale}"]`));await expect(page).toHaveURL(new RegExp(localizedHref('/info/trip-budget',locale)+'$'));await expect.poll(()=>views().length).toBe(index+3);await flush();
   expect(await documentId(page)).not.toBe(previous);previous=await documentId(page);
  }
  expect(new Set(events.map(e=>e.anonymous_session_id))).toEqual(new Set([first]));expect(events.every(e=>e.source==='newsletter'&&e.metadata.campaign==='test')).toBe(true);

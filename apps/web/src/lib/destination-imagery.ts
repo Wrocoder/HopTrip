@@ -33,6 +33,15 @@ export const destinationImages:Readonly<Record<string,DestinationImage>>={
 export function destinationImage(slug:string):DestinationImage|undefined {
  return Object.hasOwn(destinationImages,slug)?destinationImages[slug]:undefined;
 }
+const guidePhotoSlugs=new Map([
+ ['es/barcelona','barcelona'], ['it/rome','rome'], ['fr/paris','paris'],
+ ['cz/prague','prague'], ['pl/krakow','krakow'],
+]);
+
+export function exploreCityPhoto(city:{country:string;slug:string}) {
+ return guidePhotoSlugs.get(`${city.country}/${city.slug}`);
+}
+
 export const imageryCopy:Record<Locale,{photo:string;edited:string;unavailable:string}>={
  pl:{photo:'Zdjęcie',edited:'Przycięte i zmniejszone; format WebP.',unavailable:'Zdjęcie niedostępne'},
  en:{photo:'Photo',edited:'Cropped and resized; WebP format.',unavailable:'Photo unavailable'},

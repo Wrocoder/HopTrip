@@ -14,10 +14,12 @@ test('hero has one primary search, visible flexible dates and an explicit anywhe
  await page.goto('/');
  await page.screenshot({path:testInfo.outputPath('hero.png'),fullPage:false});
  const hero=page.locator('.hero');
- await expect(hero.getByRole('heading',{level:1})).toHaveText('Tanie podróże zaczynają się tutaj.');
+ await expect(hero.getByRole('heading',{level:1})).toHaveText('Twoja następna podróż zaczyna się tutaj.');
  await expect(hero.locator('form')).toHaveCount(1);
  await expect(hero.locator('button[type="submit"]')).toHaveCount(1);
- await expect(hero.locator('.trip-presets')).toHaveCount(0);
+ await expect(hero.locator('.trip-presets button')).toHaveCount(5);
+ await expect(hero.locator('.advanced-filters')).not.toHaveAttribute('open','');
+ await expect(hero.locator('input[name="budget"]')).toBeHidden();
  await expect(hero.locator('input[name="departure_from"]')).toBeVisible();
  await expect(hero.locator('input[name="departure_to"]')).toBeVisible();
  await hero.getByRole('combobox',{name:'Dokąd',exact:true}).focus();
@@ -51,6 +53,7 @@ test('origin-only and destination-budget searches use the existing catalog filte
  await expect(page.locator('.deal-card')).not.toHaveCount(0);
  await page.goto('/');
  await page.getByRole('combobox',{name:'Dokąd',exact:true}).fill('Mediolan');
+ await page.locator('.hero .advanced-filters > summary').click();
  await page.locator('.hero input[name="budget"]').fill('300');
  await page.locator('.hero button[type="submit"]').click();
  await expect(page).toHaveURL(/origin=WRO&destination=milan&budget=300$/);
@@ -91,6 +94,7 @@ test('invalid routes, inverted dates and negative budget stay on the hero',async
  await page.locator('.hero button[type="submit"]').click();
  await expect(page.locator('.hero [role="alert"]')).toContainText('Koniec zakresu dat');
  await page.locator('.hero input[name="departure_to"]').fill('2030-05-20');
+ await page.locator('.hero .advanced-filters > summary').click();
  await page.locator('.hero input[name="budget"]').fill('-1');
  await page.locator('.hero button[type="submit"]').click();
  expect(await page.locator('.hero input[name="budget"]').evaluate((node:HTMLInputElement)=>node.validity.rangeUnderflow)).toBe(true);
@@ -102,13 +106,14 @@ test('all four languages retain translated search and return context',async({pag
  for(const locale of ['pl','en','ru','uk'] as const){
   const prefix=locale==='pl'?'':`/${locale}`;
   await page.goto(`${prefix}/?origin=WRO`);
-  await expect(page.locator('#hero-title')).toHaveText(homeText(locale,'Tanie podróże zaczynają się tutaj.'));
+  await expect(page.locator('#hero-title')).toHaveText(homeText(locale,'Twoja następna podróż zaczyna się tutaj.'));
   const destination=page.getByRole('combobox',{name:getMessages(locale).to,exact:true});
   await destination.focus();await destination.press('ArrowDown');await destination.press('Enter');
   await expect(destination).toHaveValue('');
   await expect(destination).toHaveAttribute('placeholder',filterText(locale,'Dokądkolwiek'));
+  await page.locator('.hero .advanced-filters > summary').click();
   await page.locator('.hero input[name="budget"]').fill('220');
-  await page.getByRole('button',{name:filterText(locale,'Znajdź tani lot'),exact:true}).click();
+  await page.getByRole('button',{name:filterText(locale,'Szukaj lotów'),exact:true}).click();
   await expect(page).toHaveURL(new RegExp(`${prefix}/deals\\?origin=WRO&budget=220$`));
   const search=page.url();
   await page.locator('.deal-card-link').first().click();
@@ -116,4 +121,40 @@ test('all four languages retain translated search and return context',async({pag
   await expect(page.locator('link[rel="canonical"]')).not.toHaveAttribute('href',/returnTo/);
   await page.locator('.back-link').click();await expect(page).toHaveURL(search);
  }
+});
+
+test('homepage presets compose a draft, keep departure bounds and submit existing parameters',async({page})=>{
+ await page.goto('/?origin=WRO&departure_from=2030-05-01');
+ const hero=page.locator('.hero');
+ const preset=(name:string)=>hero.getByRole('button',{name,exact:true});
+ await preset('Do 150 zł').click();
+ await expect(preset('Do 150 zł')).toHaveAttribute('aria-pressed','true');
+ await preset('Do 300 zł').click();
+ await expect(preset('Do 150 zł')).toHaveAttribute('aria-pressed','false');
+ await preset('Do 150 zł').click();
+ await preset('2–4 noce').click();
+ await preset('Na weekend').click();
+ await expect(preset('Na weekend')).toHaveAttribute('aria-pressed','true');
+ await expect(hero.locator('.advanced-filters')).not.toHaveAttribute('open','');
+ await expect(page).toHaveURL(/\/\?origin=WRO/);
+ await preset('Szukaj lotów').click();
+ await expect(page).toHaveURL(/\/deals\?/);
+ expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+  origin:'WRO',departure_from:'2030-05-01',weekend:'true',budget:'150',duration_min:'2',duration_max:'4',
+ });
+});
+
+test('reset clears the URL, drafts and remembered airport',async({page,context})=>{
+ await page.goto('/');
+ await chooseOrigin(page,'WRO');
+ await page.goto('/?origin=WRO&budget=300&departure_from=2030-05-01&utm_source=newsletter');
+ const hero=page.locator('.hero');
+ await hero.getByRole('button',{name:'2–4 noce',exact:true}).click();
+ await hero.getByRole('button',{name:'Wyczyść wszystkie filtry',exact:true}).click();
+ await expect(page).toHaveURL(/\/\?utm_source=newsletter&origin=$/);
+ await expect(hero.locator('input[name="departure_from"]')).toHaveValue('');
+ await expect(hero.locator('input[name="budget"]')).toHaveValue('');
+ await expect(hero.locator('input[name="duration_min"]')).toHaveValue('');
+ await expect(hero.getByRole('combobox',{name:'Skąd',exact:true})).toBeFocused();
+ expect((await context.cookies()).find(cookie=>cookie.name==='hoptrip.origin.v1')).toBeUndefined();
 });

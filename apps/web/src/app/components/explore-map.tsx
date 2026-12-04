@@ -14,11 +14,13 @@ export function ExploreMap({points,provider,locale,selected,onSelect}:{
  const container = useRef<HTMLDivElement>(null);
  const instance = useRef<{map:LeafletMap;markers:Map<string,Marker>}|null>(null);
  const [status,setStatus] = useState<'loading'|'ready'|'error'>('loading');
+ const [touchDrag,setTouchDrag] = useState(false);
  const copy = exploreCopy[locale];
 
  useEffect(()=>{
   let stopped = false;
   let map:LeafletMap|undefined;
+  let resize:ResizeObserver|undefined;
   const fail = ()=>{if(!stopped) setStatus('error');};
   const timer = setTimeout(fail,8000);
 
@@ -26,6 +28,7 @@ export function ExploreMap({points,provider,locale,selected,onSelect}:{
    if(stopped || !container.current) return;
    map = L.map(container.current,{
     attributionControl:false,zoomControl:false,scrollWheelZoom:false,zoomAnimation:false,
+    dragging:!window.matchMedia('(pointer: coarse)').matches,
    });
    map.fitBounds(points.map(point=>[point.latitude,point.longitude]),
     {padding:[30,30],maxZoom:16,animate:false});
@@ -49,6 +52,8 @@ export function ExploreMap({points,provider,locale,selected,onSelect}:{
     markers.set(point.id,marker);
    }
    instance.current = {map,markers};
+   resize=new ResizeObserver(()=>map?.invalidateSize({pan:false}));
+   resize.observe(container.current);
    let loaded = false;
    L.tileLayer(provider.template,{noWrap:true,maxZoom:18,updateWhenIdle:true,keepBuffer:1})
     .on('loading',()=>{loaded=false;})
@@ -66,6 +71,7 @@ export function ExploreMap({points,provider,locale,selected,onSelect}:{
   return ()=>{
    stopped=true;
    clearTimeout(timer);
+   resize?.disconnect();
    instance.current=null;
    map?.remove();
   };
@@ -83,6 +89,13 @@ export function ExploreMap({points,provider,locale,selected,onSelect}:{
  },[selected,status]);
 
  return <>
+  {status==='ready'&&<button type="button" className={`button button-secondary ${styles.touchDrag}`} aria-pressed={touchDrag}
+   onClick={()=>{
+    const dragging=instance.current?.map.dragging;
+    if(!dragging)return;
+    if(touchDrag)dragging.disable();else dragging.enable();
+    setTouchDrag(!touchDrag);
+   }}>{copy.panMap}</button>}
   <div ref={container} className={styles.map} aria-label={copy.map+' · '+provider.attribution}
    role="group" data-map-status={status}/>
   {status!=='ready' && <p role="status">{status==='loading'?copy.loadingMap:copy.mapError}</p>}

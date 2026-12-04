@@ -26,9 +26,11 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`visible keyboard option
   await input.press('ArrowDown');await expect.poll(async()=>(await activeGeometry(input))?.visible).toBe(true);
   await input.press('Enter');await expect(input).toHaveAttribute('aria-expanded','false');await expect(input).not.toHaveValue('');
  }
+ await page.locator('.header-language > summary').click();
  for(const link of await page.locator('.language-switcher a').all()){
   const r=await link.boundingBox();expect(r!.height).toBeGreaterThanOrEqual(44);expect(r!.width).toBeGreaterThanOrEqual(44);
  }
+ await page.keyboard.press('Escape');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  writeFileSync(info.outputPath(`picker-${locale}.json`),JSON.stringify(measurements,null,2));
  if(locale==='pl'){

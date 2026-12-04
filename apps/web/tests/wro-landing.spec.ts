@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import {revealCatalogFilters} from "./filter-helpers";
 import AxeBuilder from "@axe-core/playwright";
 
 test("WRO planning precedes offers and search shortcuts preserve origin",async({page,request},testInfo)=>{
@@ -20,6 +21,7 @@ test("WRO planning precedes offers and search shortcuts preserve origin",async({
  await nav.getByRole('link',{name:'Z WRO na 2–4 noce',exact:true}).click();
  await expect(page).toHaveURL(/duration_max=4/);
  for(const [key,value] of Object.entries({origin:'WRO',duration_min:'2',duration_max:'4'}))expect(new URL(page.url()).searchParams.get(key)).toBe(value);
+ await revealCatalogFilters(page);
  await expect(page.getByRole('combobox',{name:'Skąd',exact:true})).toHaveValue(/Wrocław/);
  await page.getByRole('spinbutton',{name:'Budżet na lot / osobę (PLN)',exact:true}).fill('220');
  await page.getByRole('button',{name:'Filtruj',exact:true}).click();
@@ -30,5 +32,6 @@ test("WRO planning precedes offers and search shortcuts preserve origin",async({
  await expect(page).toHaveURL(/weekend=true/);
  expect(new URL(page.url()).searchParams.get('origin')).toBe('WRO');
  expect(new URL(page.url()).searchParams.get('weekend')).toBe('true');
+ await revealCatalogFilters(page);
  await expect(page.getByRole('button',{name:'Na weekend',exact:true})).toHaveAttribute('aria-pressed','true');
 });

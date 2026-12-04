@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
+import {revealCatalogFilters} from './filter-helpers';
 import AxeBuilder from '@axe-core/playwright';
 import {localizedHref} from '../src/lib/i18n/routing';
 import {getMessages} from '../src/lib/i18n/messages';
@@ -30,6 +31,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: recommended 
   expect(deal.trip_quality_score).toBe(deal.trip_quality?.score);
   await expect(page.locator('.deal-card').nth(index).locator('.trip-quality-summary')).toHaveText(tripQualitySummary(deal,locale)!);
  }
+ await revealCatalogFilters(page);
  await page.locator('.preset-rules > summary').click();
  await expect(page.locator('.sort-explanation')).toContainText(filterText(locale,'Polecane'));
  await page.getByRole('link',{name:getMessages(locale).next,exact:true}).click();

@@ -1,3 +1,4 @@
+import {selectLanguage} from './header-helpers';
 import {test,expect} from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {alertText,type AlertKey} from "../src/lib/i18n/alert-copy";
@@ -32,7 +33,7 @@ test("localized signup, confirmation and management preserve contracts and priva
   const confirm=new URL(mails[0].body.match(/http[^\s]+\/alerts\/confirm#token=[^\s]+/)[0]);
   // Emails keep their existing Polish URLs; users can switch language without losing the capability.
   await page.goto(confirm.href);
-  await page.locator(`.language-switcher a[lang="${locale}"]`).click();
+  await selectLanguage(page,page.locator(`.language-switcher a[lang="${locale}"]`));
   expect(new URL(page.url()).hash).toBe(confirm.hash);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content","noindex, nofollow");
   await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content","no-referrer");
@@ -93,7 +94,7 @@ test("catalog filters, locale switches and private route SEO stay consistent",as
  await page.locator('main a[href^="/ru/alerts?"]').click();
  await expect(page).toHaveURL(/\/ru\/alerts\?/);
  await expect(page.getByLabel(alertText("ru","Lotnisko wylotu"))).toHaveValue("WRO");
- await page.locator('.language-switcher a[lang="uk"]').click();
+ await selectLanguage(page,page.locator('.language-switcher a[lang="uk"]'));
  await expect(page.getByLabel(alertText("uk","Lotnisko wylotu"))).toHaveValue("WRO");
  await expect(page.getByLabel(alertText("uk","Budżet na lot na osobę (PLN)"))).toHaveValue("1");
  await expect(page.getByLabel(alertText("uk","Minimum nocy"))).toHaveValue("2");

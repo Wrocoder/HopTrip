@@ -1,3 +1,4 @@
+import {selectLanguage} from './header-helpers';
 import {test,expect as baseExpect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import translations from '../src/lib/i18n/landing-copy.json';
@@ -47,7 +48,7 @@ for(const locale of ['en','ru','uk'] as const){
   await expect(page.locator('input[name=duration_min]')).toHaveValue('2');
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content',/noindex/);
   const next=locale==='en'?'ru':'en';
-  await page.locator('.language-switcher').getByRole('link',{name:localeNames[next],exact:true}).click();
+  await selectLanguage(page,page.locator('.language-switcher').getByRole('link',{name:localeNames[next],exact:true}));
   await expect(page).toHaveURL(new RegExp(`/${next}/city-break\\?origin=WRO&budget=300$`));
   await expect(page.locator('input[name=duration_max]')).toHaveValue('4');
   await expect(page.locator('input[name=budget]')).toHaveValue('300');

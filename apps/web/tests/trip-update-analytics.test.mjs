@@ -5,11 +5,11 @@ import {analyticsEvents} from '../src/lib/analytics-context.ts';
 import {track,clearSession} from '../src/lib/session.ts';
 import {CONSENT_KEY} from '../src/lib/consent.ts';
 
-test('current frontend and API event names agree; baseline v1 remains historical',()=>{
+test('current frontend and API event names agree without duplicates',()=>{
  const schema=readFileSync(new URL('../../api/app/schemas/analytics.py',import.meta.url),'utf8');
  const wire=Array.from(schema.match(/EventName = Literal\[([^\]]+)\]/)[1].matchAll(/"([A-Z_]+)"/g),match=>match[1]);
  assert.deepEqual(analyticsEvents,wire);
- assert.equal(analyticsEvents.filter(name=>!name.startsWith('EXPLORE_')).length,17);
+ assert.equal(new Set(analyticsEvents).size,analyticsEvents.length);
  assert.equal(analyticsEvents.filter(name=>name==='TRIP_UPDATE').length,1);
 });
 

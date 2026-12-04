@@ -1,3 +1,4 @@
+import {selectLanguage} from './header-helpers';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {encodeTrip,decodeTrip} from '../src/lib/shared-trip';
@@ -87,7 +88,7 @@ test('unavailable locks and draft storage keep reading and independent sharing a
 });
 test('local sections, language switching and Back preserve the ID and uncommitted tab draft',async({page})=>{
  const id=await create(page);await page.locator('#budget-food').fill('25');await page.locator('.trip-navigation a[href="#calculator"]').focus();await page.keyboard.press('Enter');await expect(page).toHaveURL(new RegExp('#local='+id+'&section=calculator$'));await page.reload();await expect(page.locator('#budget-food')).toHaveValue('25');await expect(page.locator('#calculator')).toBeFocused();
- await page.locator('.language-switcher').getByRole('link',{name:'English',exact:true}).click();await expect(page.locator('#budget-food')).toHaveValue('25');await expect(page.getByTestId('plan-edit-state')).toHaveText(planEditorCopy.en.dirty);await expect(page).toHaveURL(new RegExp('/en/trip#local='+id+'&section=calculator$'));
+ await selectLanguage(page,page.locator('.language-switcher').getByRole('link',{name:'English',exact:true}));await expect(page.locator('#budget-food')).toHaveValue('25');await expect(page.getByTestId('plan-edit-state')).toHaveText(planEditorCopy.en.dirty);await expect(page).toHaveURL(new RegExp('/en/trip#local='+id+'&section=calculator$'));
  await page.goBack();await expect(page.locator('#budget-food')).toHaveValue('25');expect(decodeTrip((await records(page))[0].token)!.draft.input.food).toBe('10');
 });
 test('failed Update preserves the dirty draft and committed version, then recovers without a new ID',async({page})=>{

@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
@@ -9,12 +10,12 @@ AnalyticsLocale = Literal["pl", "en", "ru", "uk"]
 AnalyticsViewport = Literal["small", "medium", "large"]
 
 EventName = Literal[
-    "PAGE_VIEW", "DEAL_IMPRESSION", "DEAL_VIEW", "SEARCH", "FILTER_USE",
+    "PAGE_VIEW", "DEAL_IMPRESSION", "DEAL_VIEW", "DEAL_CARD_CLICK", "SEARCH", "FILTER_USE",
     "ACTIVITY_CLICK", "SEARCH_RESULT", "PARTNER_CLICK", "BUDGET_USE", "TRIP_SAVE",
     "ALERT_CONFIRMED", "TRIP_REMOVE", "EVENT_CLICK", "ALERT_STARTED", "TRIP_UPDATE",
     "DEAL_DETAILS_OPEN", "BUDGET_CALCULATED", "EXPLORE_SEARCH", "EXPLORE_CITY_VIEW",
     "EXPLORE_ATTRACTION_SELECT", "EXPLORE_MAP_OPEN", "EXPLORE_GOOGLE_MAPS_CLICK",
-    "EXPLORE_FLIGHT_CTA_CLICK",
+    "EXPLORE_FLIGHT_CTA_CLICK", "EXPLORE_CITY_CARD_CLICK", "EXPLORE_FLIGHT_TO_GUIDE",
 ]
 
 EXPLORE_FIELDS = {
@@ -24,6 +25,8 @@ EXPLORE_FIELDS = {
     "EXPLORE_MAP_OPEN": {"city_id", "map_trigger"},
     "EXPLORE_GOOGLE_MAPS_CLICK": {"city_id", "place_id", "rank"},
     "EXPLORE_FLIGHT_CTA_CLICK": {"city_id", "flight_kind", "placement"},
+    "EXPLORE_CITY_CARD_CLICK": {"city_id"},
+    "EXPLORE_FLIGHT_TO_GUIDE": {"city_id"},
 }
 
 
@@ -120,6 +123,10 @@ class AnalyticsEventCreate(BaseModel):
                 raise ValueError("Invalid fields for Explore event")
         elif self.explore is not None:
             raise ValueError("Explore context only belongs to Explore events")
+        if self.event_name == "DEAL_CARD_CLICK" and (
+            self.component is not None or not re.fullmatch(r"[a-zA-Z0-9_-]{1,180}", self.deal_slug or "")
+        ):
+            raise ValueError("Flight card click needs a public offer slug")
         return self
 
 

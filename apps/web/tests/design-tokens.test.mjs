@@ -12,8 +12,10 @@ const luminance=hex=>{
 const contrast=(a,b)=>{const x=luminance(resolve(a)),y=luminance(resolve(b));return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
 
 test('shared token contract retains the installed brand and explicit typography/spacing/control roles',()=>{
- assert.equal(resolve('--green-dark'),'#245C40');assert.equal(resolve('--background'),'#F5F7F2');
- assert.equal(resolve('--radius-card'),'16px');assert.equal(resolve('--radius-control'),'10px');
+ assert.equal(resolve('--green-dark'),'#205C45');assert.equal(resolve('--background'),'#F7F8F5');
+ assert.equal(resolve('--ink'),'#182622');assert.equal(resolve('--yellow'),'#E9B949');
+ assert.equal(resolve('--container-max'),'1280px');
+ assert.equal(resolve('--radius-card'),'16px');assert.equal(resolve('--radius-control'),'12px');
  assert.equal(resolve('--control-height'),'48px');assert.equal(resolve('--target-height'),'44px');
  for(const name of ['--font-ui','--font-display','--text-sm','--line-body','--space-4','--space-8','--focus-width','--focus-shadow','--color-scrim','--shadow-card','--color-skeleton'])assert.ok(tokens[name],name);
 });

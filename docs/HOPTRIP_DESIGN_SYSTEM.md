@@ -10,9 +10,10 @@
 
 | Роль | Token / значение | Назначение |
 |---|---|---|
-| Background / surface | --color-background #F5F7F2 / --color-surface #FFFFFF | Страница / плоскость карточки |
-| Text / secondary | --color-text #1F302E / --color-text-secondary #4E625D | Основной и поясняющий текст |
-| Primary / hover / text | --color-primary #245C40 / --color-primary-hover #38734E / --color-on-primary #FFFFFF | Основное действие |
+| Background / surface | --color-background #F7F8F5 / --color-surface #FFFFFF | Страница / плоскость карточки |
+| Text / secondary | --color-text #182622 / --color-text-secondary #4E625D | Основной и поясняющий текст |
+| Primary / hover / text | --color-primary #205C45 / --color-primary-hover #38734E / --color-on-primary #FFFFFF | Основное действие |
+| Accent | --color-accent #E9B949 | Акцент логотипа и выделение текста |
 | Decorative border | --color-border #DFE7DF | Разделитель/карточка, не граница поля |
 | Control border / background | --color-control-border #758B81 / --control-background #FCFDFB | Различимая граница ввода |
 | Success | --color-success #245C40 / --color-success-surface #F0F6ED | Известное позитивное состояние, только с текстом |
@@ -27,8 +28,8 @@
 
 - --font-ui: установленный --font-body (DM Sans), system fallback. --font-display: установленный --font-heading (Fraunces), serif fallback.
 - Общие уровни текста: --text-xs .75rem, --text-sm .875rem, --text-md 1rem, --text-lg 1.125rem. Body line-height1.6, headings1.12; weights400/500/600. Page-specific responsive heading clamps и существующая плотность длинных editorial explanations сохраняются, не превращаются в один фиксированный размер.
-- Spacing:4/8/12/16/20/24/32/40/48px, --space-1/2/3/4/5/6/8/10/12. Используется для общих gaps/padding; grid tracks, responsive breakpoints, специфические интервалы расписания и first-fold composition остаются у feature CSS.
-- Radius: controls10px, small inset8px, cards16px, sections/modal24px, badges/pills999px. --radius и --radius-medium сохраняют прежние aliases24/16.
+- Общие интервалы 4/8/12/16/20/24/32/40/48/64 px. Контейнер страницы ограничен `--container-max` в 1280 px.
+- Радиус интерактивных элементов 12 px, карточек 16 px, секций и диалогов 24 px.
 - Shadows: --shadow-card для лёгкого elevation, --shadow-raised для elevated/hover/dialog, --shadow compatibility alias. Не использовать shadow как единственный focus indicator.
 - Основные controls/buttons минимум48px; compact links/icon/remove actions минимум44px. Высота растёт с длинной подписью, text clipping не используется.
 
@@ -36,7 +37,7 @@
 
 | Элемент | Реализация / состояния |
 |---|---|
-| Primary action | .button / .cta / существующий submit в .filters: primary+on-primary,10px radius, hover только enabled |
+| Primary action | .button / .cta / существующий submit в .filters: primary+on-primary,12px radius, hover только enabled |
 | Secondary action | .button.button-secondary: surface+primary text+control border; hover sage-light. Самостоятельный реальный variant, не второй primary |
 | Compact action | Existing retry/remove/close/nav targets: те же tokens,44px допустим для compact/icon; retry/default controls48px |
 | Disabled | Native disabled остаётся источником поведения; CSS даёт opacity/cursor без hover movement. Не имитировать disabled одним цветом или pointer-events |

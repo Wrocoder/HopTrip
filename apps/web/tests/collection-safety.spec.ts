@@ -6,7 +6,7 @@ import type {Deal} from '../src/lib/api';
 const fixture='http://127.0.0.1:8100';
 
 test.beforeEach(async({page,request})=>{
- expect((await request.post(`${fixture}/__test__/short-trips?enabled=true`)).ok()).toBe(true);
+ expect((await request.post(`${fixture}/__test__/short-trips?enabled=true&diverse=true`)).ok()).toBe(true);
  expect((await request.post(`${fixture}/__test__/connection-fixtures?enabled=true`)).ok()).toBe(true);
  await page.addInitScript(()=>localStorage.setItem('hoptrip.consent.v1',JSON.stringify({version:1,analytics:false,marketing:false,at:Date.now()})));
 });
@@ -24,7 +24,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: factual prev
  expect(rows.some(row=>row.trip_quality?.recommendation?.reasons.includes('LONG_CONNECTION'))).toBe(true);
  expect(rows.every(row=>row.trip_quality?.recommendation?.planning_eligible===false)).toBe(true);
  await page.goto(localizedHref('/?origin=WAW',locale));
- await expect(page.locator('.catalog-section .deal-card')).toHaveCount(6);
+ await expect(page.locator('.catalog-section .deal-card')).toHaveCount(3);
  await expect(page.locator('.catalog-section')).toContainText(collectionCopy[locale].preview);
  await page.goto(localizedHref('/?origin=WRO',locale));
  await expect(page.locator('.catalog-section .deal-card')).toHaveCount(0);

@@ -1,3 +1,4 @@
+import {selectLanguage} from './header-helpers';
 import {test,expect as baseExpect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {homeText} from '../src/lib/i18n/home-copy';
@@ -18,7 +19,7 @@ for(const locale of ['en','ru','uk'] as const){
   await page.goto(`/${locale}?origin=WRO#current-deals`);
   const consent=await page.evaluate(()=>localStorage.getItem('hoptrip.consent.v1'));
   await expect(page.locator('html')).toHaveAttribute('lang',locale);
-  await expect(page.getByRole('heading',{level:1})).toHaveText(homeText(locale,'Tanie podróże zaczynają się tutaj.'));
+  await expect(page.getByRole('heading',{level:1})).toHaveText(homeText(locale,'Twoja następna podróż zaczyna się tutaj.'));
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href',`http://127.0.0.1:3100/${locale}`);
   await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(5);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content',/^index,/);
@@ -42,7 +43,7 @@ for(const locale of ['en','ru','uk'] as const){
   await page.locator('#budget-hotel').fill('321');
   await page.locator('.site-header .brand').click();
   await expect(page).toHaveURL(new RegExp(`/${locale}$`));
-  await expect(page.getByRole('heading',{level:1})).toHaveText(homeText(locale,'Tanie podróże zaczynają się tutaj.'));
+  await expect(page.getByRole('heading',{level:1})).toHaveText(homeText(locale,'Twoja następna podróż zaczyna się tutaj.'));
   expect((await new AxeBuilder({page}).include('main').analyze()).violations).toEqual([]);
   await page.setViewportSize({width:320,height:850});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -56,7 +57,7 @@ for(const locale of ['en','ru','uk'] as const){
 test('home language switching preserves query and fragment; landing links retain language',async({page,request})=>{
  await page.goto('/?origin=WRO#current-deals');
  for(const locale of ['en','ru','uk','pl'] as const){
-  await page.locator('.language-switcher').getByRole('link',{name:localeNames[locale],exact:true}).click();
+  await selectLanguage(page,page.locator('.language-switcher').getByRole('link',{name:localeNames[locale],exact:true}));
   await expect(page.locator('html')).toHaveAttribute('lang',locale);
   await expect(page.locator('.site-header .brand')).toHaveAttribute('href',locale==='pl'?'/':`/${locale}`);
   expect(new URL(page.url()).search).toBe('?origin=WRO');expect(new URL(page.url()).hash).toBe('#current-deals');

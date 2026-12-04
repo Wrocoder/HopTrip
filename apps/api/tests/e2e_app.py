@@ -672,7 +672,7 @@ async def catalog_state_fixture(request, call_next):
 
 
 @app.post("/__test__/short-trips")
-def short_trip_fixtures(enabled: bool):
+def short_trip_fixtures(enabled: bool, diverse: bool = False):
     with Session(engine) as db:
         ids = select(Deal.id).where(Deal.slug.like("short-%"))
         db.execute(delete(DealComponent).where(DealComponent.deal_id.in_(ids)))
@@ -686,6 +686,11 @@ def short_trip_fixtures(enabled: bool):
             return {"enabled": False}
         deal = db.scalar(select(Deal).where(Deal.slug == "browser-deal"))
         provider = db.scalar(select(DataProvider).where(DataProvider.code == "flight-facts-fixture"))
+        destinations = [(deal.destination_id, "BCN")]
+        if diverse:
+            for slug, iata in [("rome", "FCO"), ("milan", "BGY")]:
+                destination = db.scalar(select(Destination).where(Destination.slug == slug))
+                destinations.append((destination.id, iata))
         # HTR-05: isolated airport selections with six, two and zero short trips.
         for code, city, lengths in [("WAW", "Warszawa", [2, 3, 4, 2, 3, 4, 8]),
                                     ("KTW", "Katowice", [2, 4, 7]), ("GDN", "Gdańsk", [9])]:
@@ -695,10 +700,11 @@ def short_trip_fixtures(enabled: bool):
                 db.add(airport)
             db.flush()
             for index, nights in enumerate(lengths):
+                destination_id, destination_iata = destinations[index % len(destinations)]
                 start = (datetime.now(UTC) + timedelta(days=30)).replace(hour=12, minute=0, second=0, microsecond=0)
                 end = start + timedelta(days=nights)
                 trip = Deal(slug=f"short-{code}-{index}", origin_airport_id=airport.id,
-                            destination_id=deal.destination_id, trip_start=start.date(),
+                            destination_id=destination_id, trip_start=start.date(),
                             trip_end=end.date(), depart_at=start, nights=nights, travelers=1,
                             flight_price_pln=180 + index, total_estimated_pln=180 + index,
                             price_per_person_pln=180 + index, deal_score=70,
@@ -709,8 +715,8 @@ def short_trip_fixtures(enabled: bool):
                                      depart_at=start, return_at=end, original_price=180 + index,
                                        original_currency="PLN", raw_payload={
                                            # Synthetic, explicit route facts for the quality-gated selection.
-                                           "origin_airport": code, "destination_airport": "BCN",
-                                           "return_origin_airport": "BCN", "return_destination_airport": code,
+                                           "origin_airport": code, "destination_airport": destination_iata,
+                                           "return_origin_airport": destination_iata, "return_destination_airport": code,
                                            "departure_at": start.isoformat(), "return_at": end.isoformat(),
                                            "duration_to": 120, "duration_back": 120,
                                            "airline": "FR", "transfers": 0, "return_transfers": 0})
@@ -724,11 +730,11 @@ def short_trip_fixtures(enabled: bool):
                 flight.route_details = dict(source='travelpayouts_graphql', ticket_key=ticket_key(link),
                     departure_at=start.isoformat(), return_at=home.isoformat(),
                     value=str(180 + index), currency='PLN', origin_airport_iata=code,
-                    destination_airport_iata='BCN', segments=[
+                    destination_airport_iata=destination_iata, segments=[
                         dict(departure_at=start.isoformat(), arrival_at=arrival.isoformat(), flight_legs=[
-                            dict(origin=code, destination='BCN', departure_at=start.isoformat(), arrival_at=arrival.isoformat(), operating_carrier='FR')]),
+                            dict(origin=code, destination=destination_iata, departure_at=start.isoformat(), arrival_at=arrival.isoformat(), operating_carrier='FR')]),
                         dict(departure_at=end.isoformat(), arrival_at=home.isoformat(), flight_legs=[
-                            dict(origin='BCN', destination=code, departure_at=end.isoformat(), arrival_at=home.isoformat(), operating_carrier='FR')])])
+                            dict(origin=destination_iata, destination=code, departure_at=end.isoformat(), arrival_at=home.isoformat(), operating_carrier='FR')])])
                 db.add_all([trip, flight])
                 db.flush()
                 db.add(DealComponent(deal_id=trip.id, component_type="FLIGHT",
@@ -764,10 +770,13 @@ if get_settings().explore_enabled:
         previews = []
         for path in sorted((Path(__file__).parents[1] / "app/data/explore").glob("*/*.json")):
             city = GuideSeed.model_validate_json(path.read_bytes())
+            if city.slug in ("rome", "barcelona"):
+                previews.append(city)
+                continue
             previews.append(seed.model_copy(update={
-                "country": city.country, "slug": f"preview-{city.slug}", "region": city.region,
+                "country": city.country, "slug": city.slug, "region": city.region,
                 "aliases": city.aliases, "translations": city.translations,
-                "destination": city.slug if city.slug in ("rome", "prague") else None,
+                "destination": city.slug if city.slug == "prague" else None,
             }))
         for draft in (seed, twin, *previews):
             revision = load_draft(db, draft, "synthetic")

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db.session import get_db
-from app.schemas.explore import CityResult, FlightGuideResult, GuideResult, IndexEntry, Locale
+from app.schemas.explore import CitySearchResult, FlightGuideResult, GuideResult, IndexEntry, Locale
 from app.services import explore
 
 
@@ -39,7 +39,7 @@ def flight_guides(destination: Annotated[list[DestinationSlug], Query(min_length
         raise HTTPException(503, "Explore temporarily unavailable") from error
 
 
-@router.get("/cities", response_model=list[CityResult])
+@router.get("/cities", response_model=list[CitySearchResult])
 def cities(locale: Locale = "pl", q: str = Query("", max_length=100),
            limit: int = Query(8, ge=1, le=20), db: Session = Depends(get_db)):
     try:

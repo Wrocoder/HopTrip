@@ -7,13 +7,15 @@ import {articlePhotoCopy} from '../../lib/article-photo-captions';
 import type {Locale} from '../../lib/i18n/config';
 import styles from './destination-card.module.css';
 
-export function DestinationPhoto({slug,locale}:{slug:string;locale:Locale}) {
+const cardSizes="(max-width: 600px) calc(100vw - 32px), (max-width: 900px) calc((100vw - 88px) / 2), (max-width: 1344px) calc((100vw - 112px) / 3), 412px";
+
+export function DestinationPhoto({slug,locale,sizes=cardSizes,eager=false,className}:{slug:string;locale:Locale;sizes?:string;eager?:boolean;className?:string}) {
  const image=destinationImage(slug);
  const [failedSource,setFailedSource]=useState<string|null>(null);
- return <span className={styles.frame}>
+ return <span className={className?`${styles.frame} ${className}`:styles.frame}>
     {image&&failedSource!==image.src?<Image src={image.src} alt={image.alt[locale]} width={image.width} height={image.height}
-     sizes="(max-width: 600px) calc(100vw - 40px), (max-width: 900px) calc((100vw - 60px) / 2), (max-width: 1224px) calc((100vw - 104px) / 3), 374px"
-     loading="lazy" onError={()=>setFailedSource(image.src)}/>:<span className={styles.fallback} data-destination-fallback aria-hidden="true">
+     sizes={sizes} quality={60} loading={eager?"eager":"lazy"} fetchPriority={eager?"high":"low"}
+     onError={()=>setFailedSource(image.src)}/>:<span className={styles.fallback} data-destination-fallback aria-hidden="true">
       <svg viewBox="0 0 120 120" fill="none" focusable="false">
        <circle cx="60" cy="60" r="42"/><ellipse cx="60" cy="60" rx="20" ry="42"/>
        <path d="M18 60h84M25 36h70M25 84h70"/>

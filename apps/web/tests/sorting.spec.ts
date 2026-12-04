@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
+import {revealCatalogFilters} from './filter-helpers';
 import AxeBuilder from '@axe-core/playwright';
 import {localizedHref} from '../src/lib/i18n/routing';
 import {filterText} from '../src/lib/i18n/filter-copy';
@@ -27,6 +28,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: applied sort
  await expect(select.locator('option')).toHaveCount(5);
  for(const [key,label] of Object.entries(labels))await expect(select.locator(`option[value="${key}"]`)).toHaveText(t(label));
  expect(await select.getAttribute('aria-describedby')).toBe(await rule.getAttribute('id'));
+ await revealCatalogFilters(page);
  await page.locator('.preset-rules > summary').click();
  await expect(rule.getByRole('link')).toHaveAttribute('href',localizedHref('/info/price-comparison',locale));
  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});

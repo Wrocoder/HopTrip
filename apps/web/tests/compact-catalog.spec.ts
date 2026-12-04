@@ -1,5 +1,6 @@
 import {test,expect} from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import {revealCatalogFilters} from "./filter-helpers";
 
 test("catalog exposes first offer and keyboard accessible filter help",async({page},testInfo)=>{
  await page.setViewportSize(testInfo.project.name==="desktop" ? {width:1366,height:900} : {width:375,height:812});
@@ -14,6 +15,7 @@ test("catalog exposes first offer and keyboard accessible filter help",async({pa
   expect(price!.y+price!.height).toBeLessThan(900);
  }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await revealCatalogFilters(page);
  const help=page.locator(".catalog-page .preset-rules");
  await expect(help).not.toHaveAttribute("open","");
  await help.locator("summary").focus();
@@ -30,6 +32,28 @@ test("catalog exposes first offer and keyboard accessible filter help",async({pa
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
+});
+
+test("mobile filters start collapsed while results and sorting stay visible",async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem("hoptrip.consent.v1",JSON.stringify({version:1,analytics:false,marketing:false,at:Date.now()})));
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/deals?origin=WRO&sort=price");
+ const toggle=page.getByRole("button",{name:/^Filtry/});
+ const budget=page.locator('input[name="budget"]');
+ await expect(toggle).toHaveAttribute("aria-expanded","false");
+ await expect(budget).toBeHidden();
+ await expect(page.getByLabel("Sortuj oferty")).toBeVisible();
+ await expect(page.locator(".result-count")).toContainText("14");
+ await toggle.press("Enter");
+ await expect(toggle).toHaveAttribute("aria-expanded","true");
+ await budget.fill("1");
+ await page.getByRole("button",{name:"Filtruj",exact:true}).click();
+ await expect(page).toHaveURL(/budget=1/);
+ await expect(toggle).toHaveAttribute("aria-expanded","false");
+ await expect(page.getByRole("heading",{name:"Brak aktualnych ofert"})).toBeVisible();
+ await page.getByRole("link",{name:"Wyczyść wszystkie filtry",exact:true}).click();
+ await expect(page).toHaveURL(/\/deals\?sort=price$/);
+ await expect(page.locator(".result-count")).toContainText("14");
 });
 
 test("one active filter can be removed without clearing the other conditions",async({page})=>{

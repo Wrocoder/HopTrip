@@ -3,7 +3,7 @@ import {catalogTemplate} from "../../lib/i18n/catalog-copy";
 import "server-only";
 import {Suspense} from "react";
 import {approximateEuro, getEurRate} from "../../lib/exchange-rate";
-import {money,date} from "../../lib/i18n/format";
+import {flightMoney,date} from "../../lib/i18n/format";
 
 async function EuroPrice({value,locale="pl"}:{value:string|null;locale?:Locale}) {
   const rate = await getEurRate();
@@ -14,5 +14,5 @@ async function EuroPrice({value,locale="pl"}:{value:string|null;locale?:Locale})
 }
 
 export function Price({value,locale="pl",showEuro=true}:{value:string|null;locale?:Locale;showEuro?:boolean}) {
-  return <>{money(value,locale)} {showEuro&&<Suspense fallback={null}><EuroPrice value={value} locale={locale}/></Suspense>}</>;
+  return <>{flightMoney(value,locale)} {showEuro&&<Suspense fallback={null}><EuroPrice value={value} locale={locale}/></Suspense>}</>;
 }

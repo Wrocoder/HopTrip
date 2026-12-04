@@ -37,7 +37,7 @@ export function DestinationSelect({destinations,value="",errorId,anywhere=false}
       active={combobox.active} expanded={combobox.expanded} onChoose={combobox.choose}
       optionKey={destination=>destination?.id ?? "anywhere"}
       optionLabel={destination=>destination ? <>{destinationLabel(destination,locale)} ({destination.country_code})</> : t("Dokądkolwiek")}/>
-    <span id={`${id}-hint`} className="field-hint">{!destinations.length
+    <span id={`${id}-hint`} className={destinations.length?"field-hint compact-hint":"field-hint"}>{!destinations.length
       ? t("Podpowiedzi są niedostępne. Wpisz nazwę lub identyfikator kierunku, np. milan.")
       : t("Miasto lub kod IATA. Puste pole: dowolne.")}</span>
   </div>;

@@ -1,6 +1,7 @@
 import {test,expect} from "@playwright/test";
 import {shell} from "../src/lib/i18n/shell";
 import {budgetText} from "../src/lib/i18n/budget-copy";
+import {selectLanguage} from "./header-helpers";
 
 test("budget language switch preserves drafts, query, hash and consent",async({page},testInfo)=>{
  const errors:string[]=[];
@@ -14,7 +15,7 @@ test("budget language switch preserves drafts, query, hash and consent",async({p
  await expect(page.getByTestId("budget-total")).toContainText("200");
  expect(events).toEqual([]);
  for(const [locale,label] of [["ru","Русский"],["uk","Українська"],["pl","Polski"],["en","English"]] as const){
-  await page.getByRole("navigation",{name:/Language|Язык|Мова|Język/}).getByRole("link",{name:label,exact:true}).click();
+  await selectLanguage(page,page.locator('.language-switcher').getByRole("link",{name:label,exact:true}));
   await expect(page.locator("html")).toHaveAttribute("lang",locale);
   expect(new URL(page.url()).searchParams.get("origin")).toBe("WRO");
   expect(new URL(page.url()).hash).toBe("#calculator");

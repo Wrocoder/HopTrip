@@ -59,8 +59,10 @@ export function ConsentControls({driveEnabled}:{driveEnabled:boolean}) {
       requestAnimationFrame(()=>panel.current?.focus());
     }}>{text.settings}</button>
     {open && panelHost && createPortal(<section ref={panel} tabIndex={-1} className="consent-panel" aria-labelledby="consent-title">
-      <h2 id="consent-title">{text.consentTitle}</h2>
-      <p>{text.consentIntro}</p>
+      <div className="consent-intro">
+        <h2 id="consent-title">{text.consentTitle}</h2>
+        <p>{text.consentIntro}</p>
+      </div>
       <label><input type="checkbox" checked={selectedAnalytics} onChange={e=>setAnalytics(e.target.checked)}/>
         {text.analytics}</label>
       <label><input type="checkbox" checked={selectedMarketing} onChange={e=>setMarketing(e.target.checked)}/>

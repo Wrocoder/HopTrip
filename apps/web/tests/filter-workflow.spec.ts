@@ -1,4 +1,5 @@
 import {test,expect,type Locator,type Page} from '@playwright/test';
+import {revealCatalogFilters} from './filter-helpers';
 import AxeBuilder from '@axe-core/playwright';
 import {filterText} from '../src/lib/i18n/filter-copy';
 import {catalogText} from '../src/lib/i18n/catalog-copy';
@@ -42,9 +43,10 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: visible prim
  test.setTimeout(120000);
  const t=(s:string)=>filterText(locale,s),m=getMessages(locale);
  await page.goto(localizedHref('/deals?origin=WRO&budget=300&sort=price',locale));
+ await revealCatalogFilters(page);
  const form=page.locator('.filters'),budget=page.locator('input[name="budget"]');
- const quickBudget=form.getByRole('button',{name:t('Loty do 300 zł'),exact:true});
- const nights=form.getByRole('button',{name:t('2–3 noce'),exact:true});
+ const quickBudget=form.getByRole('button',{name:t('Loty do 300 zł'),exact:true,includeHidden:true});
+ const nights=form.getByRole('button',{name:t('2–3 noce'),exact:true,includeHidden:true});
  await openAdvanced(form);
  for(const name of ['departure_from','departure_to','duration_min','duration_max'])await expect(form.locator(`[name="${name}"]`)).toBeVisible();
  await budget.fill('150');await expect(quickBudget).toHaveAttribute('aria-pressed','false');
@@ -52,6 +54,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: visible prim
  // still become 300, without relying on a route-key remount.
  await apply(page,quickBudget);await expect(budget).toHaveValue('300');
  await expect(quickBudget).toHaveAttribute('aria-pressed','true');
+ await revealCatalogFilters(page);
  await budget.fill('125');
  await openAdvanced(form);
  await form.locator('[name="duration_min"]').fill('5');await form.locator('[name="duration_max"]').fill('8');
@@ -59,14 +62,17 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: visible prim
  await apply(page,nights);
  await expect(budget).toHaveValue('125');
  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({origin:'WRO',budget:'125',duration_min:'2',duration_max:'3',departure_from:'2030-05-01',sort:'price'});
+ await revealCatalogFilters(page);
  await apply(page,nights);
  await expect(form.locator('[name="duration_min"]')).toHaveValue('');
  await expect(form.locator('[name="duration_max"]')).toHaveValue('');
  const noNights=page.url();await page.goBack();await expect(nights).toHaveAttribute('aria-pressed','true');
  await page.goForward();await expect(page).toHaveURL(noNights);
+ await revealCatalogFilters(page);
  await form.locator('[name="duration_min"]').fill('4');await form.locator('[name="duration_max"]').fill('6');
  await budget.fill('200');await apply(page,form.getByRole('button',{name:m.filter,exact:true}));
  await page.reload();await expect(budget).toHaveValue('200');
+ await revealCatalogFilters(page);
  await expect(form.locator('[name="duration_min"]')).toHaveValue('4');
  await budget.fill('210');
  await form.locator('[name="sort"]').selectOption('departure');
@@ -100,6 +106,7 @@ test('a full search wins over a delayed earlier origin preference response',asyn
   await expect.poll(()=>held).toBe(true);
   await expect(page.locator('.hero form')).toHaveAttribute('aria-busy','false');
   await page.locator('input[name="destination"]').fill('Mediolan');
+  await page.locator('.hero .advanced-filters > summary').click();
   await page.locator('input[name="budget"]').fill('300');
   await page.locator('.hero button[type="submit"]').click();
   await expect(page.locator('.hero form')).toHaveAttribute('aria-busy','true');

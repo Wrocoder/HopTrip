@@ -11,6 +11,10 @@ from fontTools.varLib.instancer import instantiateVariableFont
 fonts = Path(__file__).resolve().parents[1] / "apps/web/src/app/fonts"
 for family in ("DMSans", "Fraunces"):
     font = TTFont(fonts / f"{family}.ttf")
+    if family == "Fraunces":
+        # The site uses optical sizing and weight, with the other axes at their defaults.
+        defaults = {axis.axisTag: axis.defaultValue for axis in font["fvar"].axes}
+        font = instantiateVariableFont(font, {axis: defaults[axis] for axis in ("SOFT", "WONK")})
     font.flavor = "woff2"
     font.save(fonts / f"{family}.woff2")
 

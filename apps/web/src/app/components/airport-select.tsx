@@ -37,7 +37,7 @@ export function AirportSelect({airports,value="",errorId,inputId,onSelect}:{airp
         combobox.close();
         // The form submit saves and redirects atomically. A competing blur
         // navigation could otherwise overtake that search redirect.
-        if(event.relatedTarget instanceof HTMLElement && event.relatedTarget.closest('button[type="submit"]'))return;
+        if(event.relatedTarget instanceof HTMLElement && event.relatedTarget.closest('button[type="submit"], .home-filter-reset'))return;
         if(!onSelect || draft.value!==value || draft.locale!==locale || !draft.dirty)return;
         const matches=matchingAirports(airports,text);
         if(!text.trim()){setDraft({value:"",text:"",dirty:false,locale});onSelect("");}
@@ -50,7 +50,7 @@ export function AirportSelect({airports,value="",errorId,inputId,onSelect}:{airp
     <ComboboxOptions id={id} label={t("Lotniska wylotu")} options={suggestions}
       active={combobox.active} expanded={combobox.expanded} onChoose={combobox.choose}
       optionKey={airport=>airport.id} optionLabel={airport=>airportLabel(airport,locale)}/>
-    <span id={`${id}-hint`} className="field-hint">{!airports.length
+    <span id={`${id}-hint`} className={airports.length?"field-hint compact-hint":"field-hint"}>{!airports.length
       ? t("Podpowiedzi są niedostępne. Wpisz kod lotniska, np. WRO.")
       : t("Miasto lub kod IATA. Puste pole: dowolne.")}</span>
   </div>;

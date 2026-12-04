@@ -146,12 +146,14 @@ export const getDepartureDeals = (code:string) => getDeals({origin:code});
 export const getDestinationDeals = (slug:string) => getDeals({destination:slug});
 
 export type ExploreCity={id:number;name:string;slug:string;country:string;region:string};
+export type ExploreCityResult=ExploreCity & {places_count?:number};
 export type ExplorePhoto={
  asset:string;author:string;source:string;license:string;license_url:string;
  width:number;height:number;changed:'unmodified';
 };
 export type ExplorePlace={
  id:string;name:string;summary:string;rank:number;latitude:number;longitude:number;
+ category?:string;
  sources:{label:string;url:string}[];
  photo?:ExplorePhoto|null;
 };
@@ -162,8 +164,8 @@ export type FlightGuide=ExploreCity & {destination_slug:string};
 export type ExploreIndexEntry=Pick<ExploreCity,'country'|'slug'> & {modified_at:string};
 
 export const getExploreIndex = () => getJson('/api/v1/explore/index',isExploreIndex);
-export function getExploreGuide(key:string,locale:'pl'|'en'){
- return getJson('/api/v1/explore/cities/'+key+'?locale='+locale,isExploreGuide);
+export function getExploreGuide(key:string,locale:'pl'|'en',optional=false){
+ return getJson('/api/v1/explore/cities/'+key+'?locale='+locale,isExploreGuide,optional?OPTIONAL_LOOKUP_TIMEOUT_MS:undefined);
 }
 export function searchExploreCities(q:string,locale:'pl'|'en'){
  return getJson('/api/v1/explore/cities?'+new URLSearchParams({locale,q}),isExploreCities);

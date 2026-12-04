@@ -1,6 +1,8 @@
 import {localizedHref} from './i18n/routing.ts';
 import {normalizedOrigin} from './origin-preference.ts';
 import {searchUrl} from './search-policy.ts';
+import {searchReturnPath} from './search-context.ts';
+import type {Filters} from './api';
 import type {Locale} from './i18n/config';
 
 export type ExploreLocale = 'pl' | 'en';
@@ -12,13 +14,34 @@ export type TileProvider = {
  dataAttributions?: {label:string; url:string}[];
 };
 
-export function cityGuideHref(city:{country:string;slug:string},locale:ExploreLocale,origin?:string):string {
- const query = origin ? '?'+new URLSearchParams({origin}) : '';
- return localizedHref('/explore/'+city.country+'/'+city.slug+query,locale);
+type GuideJourney = {returnTo?:string;offer?:string;flightLocale?:Locale};
+function validOfferSlug(offer:unknown):offer is string {
+ return typeof offer==='string' && /^[a-zA-Z0-9_-]{1,180}$/.test(offer);
+}
+
+export function cityGuideHref(city:{country:string;slug:string},locale:ExploreLocale,origin?:string,journey?:GuideJourney):string {
+ const query=new URLSearchParams();
+ const back=searchReturnPath(journey?.returnTo);
+ if(origin)query.set('origin',origin);
+ if(back!=='/deals')query.set('returnTo',back);
+ if(validOfferSlug(journey?.offer))query.set('offer',journey.offer);
+ if(locale==='en'&&(journey?.flightLocale==='ru'||journey?.flightLocale==='uk'))query.set('flightLocale',journey.flightLocale);
+ return localizedHref('/explore/'+city.country+'/'+city.slug+(query.size?'?'+query:''),locale);
 }
 
 export function exploreLocale(locale:Locale):ExploreLocale {
  return locale==='pl'?'pl':'en';
+}
+
+export function guideFlightLocale(guideLocale:ExploreLocale,value:unknown):Locale {
+ return guideLocale==='en'&&(value==='ru'||value==='uk')?value:guideLocale;
+}
+
+export function guideBudgetHref(offer:unknown,returnTo:unknown,locale:Locale):string|undefined {
+ if(!validOfferSlug(offer))return undefined;
+ const back=searchReturnPath(returnTo);
+ const query=back==='/deals'?'':'?'+new URLSearchParams({returnTo:back});
+ return localizedHref('/deals/'+offer+query+'#calculator',locale);
 }
 
 export function requestedFlightOrigin(explicit:unknown,stored:unknown):string {
@@ -29,10 +52,11 @@ export function requestedFlightOrigin(explicit:unknown,stored:unknown):string {
 }
 
 export function exploreFlightsHref(destination:string|null|undefined,origin:string,
-  activeAirports:readonly string[],locale:ExploreLocale):string {
- const validOrigin = origin && origin.split(',').every(iata=>activeAirports.includes(iata));
- return localizedHref(searchUrl('/deals',{
-  destination:destination??undefined,origin:validOrigin?origin:undefined,
+  activeAirports:readonly string[],locale:Locale,context:Filters={}):string {
+ const validOrigin=origin&&origin.split(',').every(iata=>activeAirports.includes(iata))?origin:undefined;
+ const sameSearch=context.origin===validOrigin&&context.destination===(destination??undefined);
+ return localizedHref(searchUrl('/deals',{...context,
+  destination:destination??undefined,origin:validOrigin,offset:sameSearch?context.offset:undefined,
  }),locale);
 }
 

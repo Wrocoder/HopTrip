@@ -6,6 +6,7 @@ import {useLocale} from "./locale-provider";
 import {navigation,activeNavigation} from "../../lib/i18n/navigation";
 import {localizedHref,availableHref,pageLocales} from "../../lib/i18n/routing";
 import {shell} from "../../lib/i18n/shell";
+import {HeaderDisclosure} from "./header-disclosure";
 
 function subscribeHash(change:()=>void){
  window.addEventListener('hashchange',change);window.addEventListener('popstate',change);
@@ -22,16 +23,36 @@ export function SiteNav({exploreEnabled=false}:{exploreEnabled?:boolean}) {
  const NavLink=locale==="pl" ? Link : "a";
  const currentPath=localizedHref(pathname,"pl");
  const active=activeNavigation(currentPath,hash);
- const links=[
+ const primary=[
   {href:"/deals",label:labels.flights},
+  {href:"/city-break",label:labels.cityBreak},
+  ...(exploreEnabled && (locale==="en" || locale==="pl") ? [{href:"/explore",label:labels.explore}] : []),
+  {href:"/saved",label:labels.saved},
+ ];
+ const secondary=[
   {href:"/tanie-loty-na-weekend",label:labels.weekend},
   {href:"/destinations",label:labels.destinations},
-  ...(exploreEnabled && (locale==="en" || locale==="pl") ? [{href:"/explore",label:locale==="pl"?"Atrakcje":"Explore"}] : []),{href:"/saved",label:labels.saved},
   {href:"/info/trip-budget",label:labels.budget},
  ];
- return <nav className="site-nav" aria-label={labels.main}>{links.map(link=>{
-  // Native anchor navigation emits hashchange, including same-page jumps.
-  const Item=link.href.includes('#') ? 'a' : NavLink;
-  return <Item key={link.href} href={availableHref(link.href,locale)} aria-current={active===link.href ? currentPath===link.href ? 'page' : 'location' : undefined}>{link.label}{!pageLocales(link.href).includes(locale) && ` (${shell[locale].polish})`}</Item>;
- })}</nav>;
+ const renderLink=({href,label}:{href:string;label:string})=>
+  <NavLink key={href} href={availableHref(href,locale)} aria-current={active===href ? currentPath===href ? 'page' : 'location' : undefined}>
+   {label}{!pageLocales(href).includes(locale) && ` (${shell[locale].polish})`}
+  </NavLink>;
+ return <>
+  <nav className="site-nav site-nav-desktop" aria-label={labels.main}>
+   {primary.map(renderLink)}
+   <HeaderDisclosure className="header-disclosure site-nav-more" trigger={<>
+    {labels.more}<span className="header-chevron" aria-hidden="true"/>
+   </>}>
+    <div className="header-menu">{secondary.map(renderLink)}</div>
+   </HeaderDisclosure>
+  </nav>
+  <HeaderDisclosure className="header-disclosure site-nav-mobile" label={labels.menu} trigger={<>
+   <span className="header-menu-icon" aria-hidden="true"/><span className="header-menu-label">{labels.menu}</span>
+  </>}>
+   <nav className="header-menu site-nav" aria-label={labels.main}>
+    {[...primary,...secondary].map(renderLink)}
+   </nav>
+  </HeaderDisclosure>
+ </>;
 }

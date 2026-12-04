@@ -148,10 +148,14 @@ def search(db: Session, q: str, locale: Locale, limit: int) -> list[dict]:
                       func.min(case((GuideAlias.term == term, 0), else_=1)).label("priority"))
                .where(GuideAlias.term.startswith(term, autoescape=True))
                .group_by(GuideAlias.revision_id).subquery())
-    stmt = (public_revisions().join(matches, matches.c.revision_id == GuideRevision.id)
+    places_count = (select(func.count()).select_from(GuideItem)
+                    .where(GuideItem.revision_id == GuideRevision.id).scalar_subquery())
+    stmt = (public_revisions().add_columns(places_count)
+            .join(matches, matches.c.revision_id == GuideRevision.id)
             .order_by(matches.c.priority, GuideCity.country, GuideRevision.region, GuideCity.id)
             .limit(limit))
-    return [city_result(city, rev, locale) for city, rev in db.execute(stmt)]
+    return [{**city_result(city, rev, locale), "places_count": count}
+            for city, rev, count in db.execute(stmt)]
 
 
 def flight_destination_join():

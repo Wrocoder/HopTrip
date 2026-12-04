@@ -1,3 +1,5 @@
+import {selectLanguage} from './header-helpers';
+import {revealCatalogFilters} from './filter-helpers';
 import {test,expect} from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {catalogText} from "../src/lib/i18n/catalog-copy";
@@ -18,7 +20,7 @@ test("catalog languages preserve filters, pages, consent and server language",as
  await page.setViewportSize(testInfo.project.name==="desktop" ? {width:1366,height:900} : {width:375,height:812});
  await page.goto("/en/deals?origin=WRO&sort=price");
  for(const [locale,name] of [["en","English"],["ru","Русский"],["uk","Українська"],["pl","Polski"]] as const){
-  if(locale!=="en")await page.locator(".language-switcher").getByRole("link",{name,exact:true}).click();
+  if(locale!=="en")await selectLanguage(page,page.locator(".language-switcher").getByRole("link",{name,exact:true}));
   const prefix=locale==="pl" ? "" : `/${locale}`,messages=getMessages(locale);
   await expect(page.locator("html")).toHaveAttribute("lang",locale);
   await expect(page.locator(".result-count")).toContainText(`${catalogText(locale,"Liczba ofert:")} 14`);
@@ -89,6 +91,7 @@ test("localized empty, invalid, unavailable and loading results keep conditions"
   await page.goto(`/${locale}/deals?budget=987653`);
   await expect(page.getByRole("heading",{name:t("Nie udało się pobrać ofert")})).toBeVisible();
   await expect(page.getByRole("link",{name:t("Spróbuj ponownie")})).toBeVisible();
+  await revealCatalogFilters(page);
   await page.locator('input[name="budget"]').fill('987654');
   await page.getByRole('button',{name:getMessages(locale).filter,exact:true}).click();
   await expect(page.locator('form.filters')).toHaveAttribute('aria-busy','true');

@@ -1,3 +1,4 @@
+import {selectLanguage} from './header-helpers';
 import {publishedPageCount} from './seo-inventory';
 import {test,expect} from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -68,13 +69,13 @@ test("consent and signup privacy links keep language and consent can still be wi
  const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem("hoptrip.consent.v1")!));
  expect(stored.analytics).toBe(false);expect(stored.marketing).toBe(false);
  const count=events.length;
- await page.locator('.language-switcher a[lang="uk"]').click();
+ await selectLanguage(page,page.locator('.language-switcher a[lang="uk"]'));
  await expect(page.getByRole("heading",{level:1})).toHaveText("Конфіденційність");
  await page.locator('main a[href="/uk/info/terms"]').click();
  await expect(page.getByRole("heading",{level:1})).toHaveText("Умови використання");
  expect(events).toHaveLength(count);
  await expect(page.locator("#travelpayouts-drive")).toHaveCount(0);
- await page.locator('.language-switcher a[lang="pl"]').click();
+ await selectLanguage(page,page.locator('.language-switcher a[lang="pl"]'));
  await expect(page.locator("html")).toHaveAttribute("lang","pl");
  await expect(page.getByRole("heading",{level:1})).toHaveText("Zasady korzystania");
 });
@@ -85,7 +86,7 @@ test("footer, language switches and legal links stay in the selected language",a
  await expect(page.getByRole("heading",{level:1})).toHaveText("О HopTrip");
  await page.locator('main a[href="/ru/info/contact"]').click();
  await expect(page.getByRole("heading",{level:1})).toHaveText("Контакты");
- await page.locator('.language-switcher a[lang="uk"]').click();
+ await selectLanguage(page,page.locator('.language-switcher a[lang="uk"]'));
  await expect(page.getByRole("heading",{level:1})).toHaveText("Контакти");
  await page.locator('main a[href="/uk/info/privacy"]').click();
  await expect(page.locator("html")).toHaveAttribute("lang","uk");

@@ -16,7 +16,7 @@ import {ConnectionWarnings} from './connection-warnings';
 import {tripQualityCopy,tripQualityModelSummary,tripRecommendationReasons} from '../../lib/trip-quality';
 import {timelineView} from '../../lib/trip-timeline';
 
-export function TripDetails({deal,locale="pl",qualityDetails=false,includePrice=true}:{deal:Deal;locale?:Locale;qualityDetails?:boolean;includePrice?:boolean}) {
+export function TripDetails({deal,locale="pl",qualityDetails=false,includePrice=true,includeFlightFacts=true}:{deal:Deal;locale?:Locale;qualityDetails?:boolean;includePrice?:boolean;includeFlightFacts?:boolean}) {
   const pl=getMessages(locale),t=(source:CatalogKey)=>catalogText(locale,source);
   const notice=qualityDetails ? qualityNotice(deal) : null;
   return <OfferDetailsDisclosure slug={deal.slug} className="trip-details">
@@ -31,7 +31,7 @@ export function TripDetails({deal,locale="pl",qualityDetails=false,includePrice=
       <section role="group" aria-label={t("Lot i bagaż")}>
         <h3>{t("Lot i bagaż")}</h3>
         {notice?.status==='PARTIAL' && <div className="card-quality-details"><strong>{qualityText(locale,'partial')}</strong><ul>{notice.reasons.map(reason=><li key={reason}>{qualityReasonText(locale,reason)}</li>)}</ul></div>}
-        <FlightFacts deal={deal} locale={locale}/>
+        {includeFlightFacts&&<FlightFacts deal={deal} locale={locale}/>}
         {qualityDetails&&<><p>{timelineView(deal,locale).nights}</p><ConnectionWarnings deal={deal} locale={locale}/></>}
         {qualityDetails&&<DestinationTimeSummary deal={deal} locale={locale}/>}
         {qualityDetails&&stayWarnings(deal,locale,false).length>0&&<p className="stay-model-basis">{stayModelBasis(locale)}</p>}

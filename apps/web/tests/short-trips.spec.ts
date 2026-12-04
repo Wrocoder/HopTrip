@@ -4,7 +4,7 @@ import {chooseOrigin} from "./origin-helpers";
 import {collectionCopy} from '../src/lib/i18n/collection-copy';
 
 test.beforeEach(async({page,request})=>{
- await request.post("http://127.0.0.1:8100/__test__/short-trips?enabled=true");
+ await request.post("http://127.0.0.1:8100/__test__/short-trips?enabled=true&diverse=true");
  await page.addInitScript(()=>localStorage.setItem("hoptrip.consent.v1",JSON.stringify({version:1,analytics:false,marketing:false,at:Date.now()})));
 });
 
@@ -18,11 +18,11 @@ test("first visit has no airport restriction and explicit choices survive a new 
  await expect(origin).toHaveValue("");
  await expect(origin).toHaveAttribute("placeholder","Dowolne lotnisko");
  await expect(page.locator(".catalog-section > .section-heading .eyebrow")).toHaveText("Wylot: dowolne lotnisko");
- await expect(page.locator(".catalog-section .deal-card")).toHaveCount(6);
+ await expect(page.locator(".catalog-section .deal-card")).toHaveCount(3);
  expect((await page.locator(".catalog-section .deal-origin").allTextContents()).some(text=>!text.includes("WRO"))).toBe(true);
  await page.screenshot({path:testInfo.outputPath("home-any-airport.png"),scale:"css"});
  await origin.fill("WAW");
- await page.getByRole("button",{name:"Znajdź tani lot",exact:true}).click();
+ await page.getByRole("button",{name:"Szukaj lotów",exact:true}).click();
  await expect(page).toHaveURL(/\/deals\?.*origin=WAW/);
  await page.getByRole("link",{name:"HopTrip — strona główna"}).click();
  await expect(origin).toHaveValue(/WAW/);
@@ -54,7 +54,7 @@ test("short-trip selection and clearing a catalog origin update the preference",
  await expect(page).toHaveURL(/origin=KTW/);
  await page.goto("/");
  await expect(page.locator("#home-origin")).toHaveValue(/KTW/);
- await page.getByRole("button",{name:"Znajdź tani lot",exact:true}).click();
+ await page.getByRole("button",{name:"Szukaj lotów",exact:true}).click();
  await expect(page).toHaveURL(/\/deals\?.*origin=KTW/);
  await page.getByRole("link",{name:/Usuń filtr: Skąd/}).click();
  await expect(page).not.toHaveURL(/origin=/);
@@ -71,17 +71,19 @@ test("stale preferences are ignored and an empty search clears a remembered airp
  await page.reload();
  await expect(origin).toHaveValue(/WAW/);
  await origin.fill("");
- await page.getByRole("button",{name:"Znajdź tani lot",exact:true}).click();
+ await page.getByRole("button",{name:"Szukaj lotów",exact:true}).click();
  await expect(page).toHaveURL(/\/deals$/);
  await page.goto("/");
  await expect(origin).toHaveValue("");
  expect((await context.cookies()).find(cookie=>cookie.name==="hoptrip.origin.v1")).toBeUndefined();
 });
 
-test("six short trips retain nights and airport in the catalog",async({page},testInfo)=>{
+test("the homepage highlights one offer per city and the catalog retains all six dates",async({page},testInfo)=>{
  await page.goto("/?origin=WAW");
  const selection=page.getByRole("region",{name:"Krótkie wyjazdy · 2–4 noce"});
- await expect(selection.locator(".deal-card")).toHaveCount(6);
+ await expect(selection.locator(".deal-card")).toHaveCount(3);
+ expect(new Set(await selection.locator('.deal-card h2').allTextContents()).size).toBe(3);
+ await expect(selection.locator('.offer-photo img')).toHaveCount(3);
  for(const card of await selection.locator(".deal-card").all()){
   await expect(card.locator(".deal-origin")).toContainText("WAW");
   await expect(card.locator(".deal-note").first()).toHaveText(/^Noce na miejscu: [234]$/);

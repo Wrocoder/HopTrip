@@ -62,7 +62,7 @@ test('reviewed guides have SSR metadata, structured places and localized methodo
    expect(data['@graph'][0]['@type']).toBe('BreadcrumbList');
    const list=data['@graph'][1];
    expect(list['@type']).toBe('ItemList');
-   expect(list.numberOfItems).toBe(await page.locator('main ol li').count());
+   expect(list.numberOfItems).toBe(await page.locator('main ol > li').count());
    expect(list.itemListElement[0].item).toMatchObject({
     '@type':'TouristAttraction',url:site+path+'#place-test-0',geo:{'@type':'GeoCoordinates'},
    });
@@ -111,7 +111,7 @@ test('Explore sends bounded interactions only with analytics consent',async({pag
  await page.getByRole('button',{name:shell.en.reject,exact:true}).click();
  const submit=async()=>{
   await page.getByRole('combobox',{name:'City'}).fill(privateText);
-  await page.getByRole('button',{name:'Search',exact:true}).click();
+  await page.getByRole('button',{name:'Discover a city',exact:true}).click();
   await expect(page.getByText('No guide found for this city.')).toBeVisible();
  };
  await submit();
@@ -143,10 +143,12 @@ test('Explore sends bounded interactions only with analytics consent',async({pag
   expect(events).toContainEqual(expect.objectContaining({
    event_name:'EXPLORE_MAP_OPEN',explore:{city_id:view.explore.city_id,map_trigger:'place'},
   }));
+  const list=page.getByRole('button',{name:'List',exact:true});
+  if(await list.isVisible())await list.click();
  }
  await page.getByRole('link',{name:'Open in Google Maps · Place 0'}).click();
  await expect.poll(()=>events.filter(event=>event.event_name==='EXPLORE_GOOGLE_MAPS_CLICK').length).toBe(1);
- await page.goto('/en/explore/it/preview-rome?origin=WRO');
+ await page.goto('/en/explore/it/rome?origin=WRO');
  await page.locator('[data-explore-flights]').click();
  await expect.poll(()=>events.filter(event=>event.event_name==='EXPLORE_FLIGHT_CTA_CLICK').length).toBe(1);
  expect(events).toContainEqual(expect.objectContaining({

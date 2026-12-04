@@ -1,3 +1,4 @@
+import {revealSiteLinks,selectLanguage} from './header-helpers';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {writeFileSync} from 'node:fs';
@@ -40,7 +41,7 @@ for(const [locale,query] of [['pl','BGY'],['en','Милан'],['ru','Мілан'
  await page.locator('[data-destination-slug="milan"]').click();await expect(page).toHaveURL(new RegExp(localizedHref('/destinations/milan',locale)+'$'));
  await page.goBack();await expect(page.locator('main a[data-destination-slug]')).toHaveCount(1);await expect(input).toHaveValue(query);
  const nextLocale=locale==='en'?'ru':'en';
- await page.locator('.language-switcher').getByRole('link',{name:localeNames[nextLocale],exact:true}).click();
+ await selectLanguage(page,page.locator('.language-switcher').getByRole('link',{name:localeNames[nextLocale],exact:true}));
  await expect(page.locator('html')).toHaveAttribute('lang',nextLocale);expect(new URL(page.url()).searchParams.get('q')).toBe(query);
  await expect(page.locator('main a[data-destination-slug]')).toHaveCount(1);
  await page.goBack();await expect(page.locator('html')).toHaveAttribute('lang',locale);
@@ -55,6 +56,7 @@ for(const [locale,query] of [['pl','BGY'],['en','Милан'],['ru','Мілан'
  for(const link of await page.locator('main a[data-destination-slug]').all())expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
  if(locale==='pl')await page.locator('main').screenshot({path:info.outputPath('directory-320.png'),scale:'css',animations:'disabled'});
  const mainNav=page.getByRole('navigation',{name:navigation[locale].main});
+ await revealSiteLinks(page,true);
  await expect(mainNav.getByRole('link',{name:navigation[locale].destinations,exact:true})).toHaveAttribute('aria-current','page');
  expect(errors).toEqual([]);expect(analytics).toEqual([]);
 });

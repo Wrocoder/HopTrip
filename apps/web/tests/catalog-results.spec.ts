@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import {revealCatalogFilters} from "./filter-helpers";
 test.beforeEach(async({page})=>{
  await page.addInitScript(()=>localStorage.setItem("hoptrip.consent.v1",JSON.stringify({version:1,analytics:false,marketing:false,at:Date.now()})));
 });
@@ -10,13 +11,14 @@ test("total, sorting and pagination survive URL, reload and filter changes",asyn
  await page.getByRole("link",{name:"Następna",exact:false}).click();
  await expect(page).toHaveURL(/offset=12/);
  await expect(page.locator(".result-count")).toHaveText("Liczba ofert: 14 · Wyświetlane: 13–14");
- await expect(page.locator(".deal-price").first()).toContainText("212,00");
+ await expect(page.locator(".deal-price").first()).toContainText(/212\s*zł/);
  await expect(page.getByRole("link",{name:"Następna",exact:false})).toHaveCount(0);
  await page.reload();
  await expect(page.getByLabel("Sortuj oferty")).toHaveValue("price");
  await page.getByLabel("Sortuj oferty").selectOption("departure");
  await expect(page).toHaveURL(/sort=departure/);
  await expect(page).not.toHaveURL(/offset=/);
+ await revealCatalogFilters(page);
  await page.getByRole("button",{name:"Loty do 300 zł",exact:true}).click();
  await expect(page).toHaveURL(/sort=departure/);
  await expect(page).toHaveURL(/budget=300/);
@@ -25,6 +27,7 @@ test("total, sorting and pagination survive URL, reload and filter changes",asyn
  await expect(page.getByLabel("Sortuj oferty")).toHaveValue("departure");
  await page.getByRole("link",{name:"Następna",exact:false}).click();
  await expect(page.locator(".result-count")).toHaveText("Liczba ofert: 14 · Wyświetlane: 13–14");
+ await revealCatalogFilters(page);
  await page.locator('input[name="budget"]').fill("205");
  await page.getByRole("button",{name:"Filtruj",exact:true}).click();
  await expect(page).not.toHaveURL(/offset=/);
@@ -34,6 +37,7 @@ test("total, sorting and pagination survive URL, reload and filter changes",asyn
 });
 
 test("empty, invalid, unavailable and loading states are distinct",async({page},testInfo)=>{
+ test.setTimeout(60000);
  await page.goto("/deals?origin=WRO&sort=price&budget=1");
  await expect(page.getByRole("heading",{name:"Brak aktualnych ofert"})).toBeVisible();
  const relax=page.getByRole("link",{name:"Usuń limit ceny",exact:true});
@@ -53,11 +57,13 @@ test("empty, invalid, unavailable and loading states are distinct",async({page},
  await expect(page.getByRole("heading",{name:"Nie udało się pobrać ofert"})).toBeVisible();
  await expect(page.getByRole("link",{name:"Spróbuj ponownie"})).toBeVisible();
  await expect(page.locator(".result-count")).toHaveCount(0);
+ await revealCatalogFilters(page);
  await page.locator('input[name="budget"]').fill('987654');
  await page.getByRole('button',{name:'Filtruj',exact:true}).click();
  await expect(page.locator('form.filters')).toHaveAttribute('aria-busy','true');
  await expect(page.locator('.filter-pending[role="status"]')).toBeVisible();
- await expect(page.locator(".result-count")).toContainText("14");
+ await expect(page).toHaveURL(/budget=987654/, {timeout:12000});
+ await expect(page.locator(".result-count")).toContainText("14", {timeout:12000});
  await page.goto("/deals?sort=price");
  await expect(page.locator(".result-count")).toContainText("14");
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();

@@ -1,4 +1,4 @@
-import type {Airport,Deal,DealResults,Destination,ExploreCity,ExploreGuide,ExploreIndexEntry,FlightGuide} from './api';
+import type {Airport,Deal,DealResults,Destination,ExploreCityResult,ExploreGuide,ExploreIndexEntry,FlightGuide} from './api';
 import type {EventFlightFit} from './event-flight-fit';
 import {validCalendarDate} from './calendar-date.ts';
 import {isAirportContext,type AirportContext} from './airport-context.ts';
@@ -156,8 +156,8 @@ export function isExploreIndex(v:unknown):v is ExploreIndexEntry[] {
   country:exploreCityFields.country,slug:exploreCityFields.slug,modified_at:timestamp,
  }));
 }
-export function isExploreCities(v:unknown):v is ExploreCity[]{
- return Array.isArray(v)&&v.every(item=>shape(item,exploreCityFields));
+export function isExploreCities(v:unknown):v is ExploreCityResult[]{
+ return Array.isArray(v)&&v.every(item=>shape(item,exploreCityFields,{places_count:integer}));
 }
 export function isExploreGuide(v:unknown):v is ExploreGuide{
  const source:Check=s=>shape(s,{label:text,url:u=>typeof u==='string'&&u.startsWith('https://')});
@@ -174,7 +174,7 @@ export function isExploreGuide(v:unknown):v is ExploreGuide{
   rank:v=>integer(v)&&Number(v)>0&&Number(v)<=10,
   latitude:v=>number(v)&&Math.abs(Number(v))<=90,
   longitude:v=>number(v)&&Math.abs(Number(v))<=180,
- },{photo:nullable(photo)});
+ },{photo:nullable(photo),category:text});
  return shape(v,{...exploreCityFields,intro:text,reviewed_at:timestamp,
   items:v=>Array.isArray(v)&&v.length>=5&&v.length<=10&&v.every(place)},
   {destination_slug:nullable(exploreDestinationSlug)});

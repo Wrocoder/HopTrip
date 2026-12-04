@@ -1,9 +1,10 @@
 import {test,expect as baseExpect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {chooseOrigin} from './origin-helpers';
+import {collectionCopy} from '../src/lib/i18n/collection-copy';
 const expect=baseExpect.configure({timeout:15000});
 test.beforeEach(async({page,request})=>{
- await request.post('http://127.0.0.1:8100/__test__/short-trips?enabled=true');
+ await request.post('http://127.0.0.1:8100/__test__/short-trips?enabled=true&diverse=true');
  await page.addInitScript(()=>localStorage.setItem('hoptrip.consent.v1',JSON.stringify({version:1,analytics:false,marketing:false,at:Date.now()})));
 });
 test.afterEach(async({request})=>{await request.post('http://127.0.0.1:8100/__test__/short-trips?enabled=false');});
@@ -21,7 +22,7 @@ test('one origin updates search, recommendations, URL and preference without a s
  await page.getByRole('button',{name:'Zmień lotnisko',exact:true}).click();await expect(origin).toBeFocused();
  await chooseOrigin(page,'GDN');
  await expect(page.locator('.catalog-section .deal-card')).toHaveCount(0);
- await expect(page.locator('.catalog-section')).toContainText('Brak aktualnych lotów');
+ await expect(page.locator('.catalog-section')).toContainText(collectionCopy.pl.empty);
  await page.goBack();await expect(origin).toHaveValue(/KTW/);
  await expect(page.locator('.catalog-section .deal-card')).toHaveCount(2);
  await page.goBack();await expect(origin).toHaveValue('');
@@ -30,6 +31,7 @@ test('one origin updates search, recommendations, URL and preference without a s
 test('origin changes preserve destination, date and budget drafts and clear without resurrecting the cookie',async({page})=>{
  await page.goto('/?origin=WAW');
  await page.locator('input[name="destination"]').fill('Mediolan');
+ await page.locator('.hero .advanced-filters > summary').click();
  await page.locator('input[name="budget"]').fill('321');
  await page.locator('input[name="departure_from"]').fill('2030-05-01');
  await chooseOrigin(page,'KTW');
@@ -47,7 +49,7 @@ test('origin changes preserve destination, date and budget drafts and clear with
 test('a delayed earlier recommendation response cannot replace the current origin, even without cookie storage',async({page})=>{
  test.setTimeout(60000);
  await page.goto('/?origin=WAW');
- await expect(page.locator('.catalog-section .deal-card')).toHaveCount(6);
+ await expect(page.locator('.catalog-section .deal-card')).toHaveCount(3);
  let held=false,delivered=false;
  let release!:()=>void;
  const gate=new Promise<void>(resolve=>{release=resolve;});
@@ -76,7 +78,7 @@ test('a delayed earlier recommendation response cannot replace the current origi
   await expect(page.locator('.catalog-section')).toHaveAttribute('aria-busy','false');
   await expect(page.locator('.catalog-section .section-heading .eyebrow')).toContainText('GDN');
   await expect(page.locator('.catalog-section .deal-card')).toHaveCount(0);
-  await expect(page.locator('.catalog-section')).toContainText('Brak aktualnych lotów');
+  await expect(page.locator('.catalog-section')).toContainText(collectionCopy.pl.empty);
  }finally{release();await page.unrouteAll({behavior:'wait'});}
 });
 
@@ -85,7 +87,7 @@ test('an invalid airport draft does not change the committed origin or recommend
  await expect(page.locator('.catalog-section .deal-card')).toHaveCount(2);
  const input=page.locator('#home-origin');
  await input.fill('Missing airport');
- await page.getByRole('button',{name:'Znajdź tani lot',exact:true}).click();
+ await page.getByRole('button',{name:'Szukaj lotów',exact:true}).click();
  await expect(input).toBeFocused();
  await expect(input).toHaveAttribute('aria-invalid','true');
  await expect(page).toHaveURL(/origin=KTW$/);

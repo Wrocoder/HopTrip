@@ -6,6 +6,7 @@ import {scoreText} from '../src/lib/i18n/score-copy';
 import {plannedEventsCopy} from '../src/lib/i18n/planned-events-copy';
 import {catalogText} from '../src/lib/i18n/catalog-copy';
 import {planEditorCopy} from '../src/lib/i18n/plan-editor-copy';
+import {revealCatalogFilters} from './filter-helpers';
 
 async function namedControls(scope:Locator) {
  const targets=[];
@@ -58,6 +59,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`accessible core states 
  expect(await page.evaluate(()=>!!document.activeElement?.closest('dialog[open]'))).toBe(true);
  trees.push({state:'dialog',tree:await dialog.ariaSnapshot()});await scan('modal');
  await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();await expect(trigger).toBeFocused();
+ await revealCatalogFilters(page);
  const origin=page.locator('.filters input[name="origin"]');await origin.fill('missing-airport');await page.locator('.filters button[type="submit"]').click();
  const alert=page.locator('.filters [role="alert"]');await expect(alert).toBeVisible();await expect(origin).toBeFocused();await expect(origin).toHaveAttribute('aria-invalid','true');await expect(origin).toHaveAccessibleDescription(/\S/);
  await scan('filter-error');

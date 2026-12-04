@@ -3,7 +3,29 @@ import AxeBuilder from '@axe-core/playwright';
 
 test.skip(process.env.EXPLORE_ENABLED!=='true','Requires the isolated Explore fixture');
 
-test('suggestions resolve aliases and preserve ambiguity with keyboard navigation',async({page})=>{
+test('Explore cards show published guides and link directly to the reviewed places',async({page},info)=>{
+ await page.addInitScript(()=>localStorage.setItem('hoptrip.consent.v1',JSON.stringify({version:1,analytics:false,marketing:false,at:Date.now()})));
+ await page.setViewportSize({width:info.project.name==='mobile'?320:1440,height:900});
+ for(const [locale,landing,heading,city,country,count,action] of [
+  ['pl','/explore','Co warto zobaczyć?','Rzym','Włochy','5 miejsc','Zobacz atrakcje'],
+  ['en','/en/explore','What’s worth seeing?','Rome','Italy','5 places','See attractions'],
+ ] as const){
+  await page.goto(landing);
+  await expect(page.getByRole('heading',{name:heading,level:1})).toBeVisible();
+  const guide=page.getByRole('link',{name:new RegExp(`^${city} · .* ${country} · ${action}$`)});
+  await expect(guide).toContainText(count);
+  await expect(guide.locator('img')).toHaveAttribute('srcset',/\d+w/);
+  await expect(guide.locator('..').getByText(/Sebastian Straub/)).toBeAttached();
+  await expect(page.locator('main a[href*="draft-milan"]')).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await guide.click();
+  await expect(page).toHaveURL(new RegExp(`${landing}/it/rome$`));
+  await expect(page.locator('main ol > li')).toHaveCount(5);
+  await expect(page.locator('html')).toHaveAttribute('lang',locale);
+ }
+});
+
+test('suggestions resolve aliases and preserve ambiguity with keyboard navigation',async({page},info)=>{
  await page.goto('/en/explore');
  const city=page.getByRole('combobox',{name:'City'});
  await city.fill('Example');
@@ -11,6 +33,11 @@ test('suggestions resolve aliases and preserve ambiguity with keyboard navigatio
  const second=page.getByRole('option',{name:'Example · Test, Italy'});
  await expect(first).toBeVisible();
  await expect(second).toBeVisible();
+ if(info.project.name==='mobile'){
+  const options=await page.getByRole('listbox').boundingBox();
+  const submit=await page.getByRole('button',{name:'Discover a city'}).boundingBox();
+  expect(options!.y+options!.height).toBeLessThanOrEqual(submit!.y);
+ }
  await city.press('ArrowDown');
  await expect(first).toHaveAttribute('aria-selected','true');
  await city.press('ArrowDown');
@@ -48,13 +75,14 @@ test('late suggestions cannot replace the current input and upstream loss has a 
   const slow=page.waitForRequest(url=>url.url().includes('q=Slow'));
   await city.fill('Slow');
   await slow;
+  await expect(page.getByText('Searching for cities…')).toBeVisible();
   await city.fill('Roma');
   await expect(page.getByRole('option',{name:/Rome/})).toBeVisible();
   release();
   await expect(page.getByRole('option',{name:/Stale result/})).toHaveCount(0);
   await city.fill('Unavailable');
   await expect(page.getByText('Suggestions are temporarily unavailable.',{exact:false})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Search'})).toBeEnabled();
+  await expect(page.getByRole('button',{name:'Discover a city'})).toBeEnabled();
  } finally {release();}
 });
 
@@ -68,7 +96,7 @@ test('all five pilot names are searchable in both locales',async({request})=>{
    const response=await request.get(endpoint+'?'+new URLSearchParams({locale,q:query}));
    expect(response.ok()).toBe(true);
    expect(await response.json()).toEqual(expect.arrayContaining([
-    expect.objectContaining({country,slug:'preview-'+slug}),
+    expect.objectContaining({country,slug}),
    ]));
   }
  }
@@ -78,7 +106,30 @@ test('a disabled map retains Google Maps links',async({page})=>{
  test.skip(process.env.EXPLORE_MAP_ENABLED==='true','Run with the map disabled');
  await page.goto('/en/explore/it/example');
  await expect(page.getByRole('button',{name:'Show map',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Map',exact:true})).toHaveCount(0);
  await expect(page.getByRole('link',{name:'Open in Google Maps · Place 0'})).toBeVisible();
+});
+
+test('city guide shows verified place metadata and official source links',async({page},info)=>{
+ await page.addInitScript(()=>localStorage.setItem('hoptrip.consent.v1',JSON.stringify({version:1,analytics:false,marketing:false,at:Date.now()})));
+ await page.setViewportSize({width:info.project.name==='mobile'?320:1440,height:840});
+ await page.goto('/explore/es/barcelona');
+ await expect(page.getByRole('heading',{name:'Barcelona — co warto zobaczyć?',level:1})).toBeVisible();
+ const breadcrumb=page.getByRole('navigation',{name:'Ścieżka nawigacji'});
+ await expect(breadcrumb.getByRole('link')).toHaveAttribute('href','/explore');
+ await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText('Barcelona');
+ await expect(page.locator('main header time')).toHaveAttribute('datetime',/^\d{4}-/);
+ await expect(page.getByRole('link',{name:'Znajdź tanie loty do Barcelony'})).toHaveAttribute('href','/deals?destination=barcelona');
+ await expect(page.locator('main header img').first()).toHaveAttribute('srcset',/\d+w/);
+ const place=page.locator('#place-sagrada-familia');
+ await expect(place.getByRole('heading')).toHaveText('Sagrada Família');
+ await expect(place.getByText('Zabytek',{exact:true})).toBeVisible();
+ const official=place.getByRole('link',{name:'Oficjalna strona · Sagrada Família'});
+ await expect(official).toHaveAttribute('href','https://sagradafamilia.org/en/history-of-the-temple');
+ const sources=place.getByText('Źródła informacji',{exact:true});
+ await sources.click();
+ await expect(place.getByRole('link',{name:'Wikidata · Sagrada Família'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
 test.describe('configured tile provider',()=>{
@@ -94,45 +145,70 @@ test.describe('configured tile provider',()=>{
   const narrow=info.project.name==='mobile';
   await page.setViewportSize({width:narrow?320:1280,height:820});
   await page.goto('/en/explore/it/example');
-  await expect(page.locator('main ol li')).toHaveCount(5);
+  await expect(page.locator('main ol > li')).toHaveCount(5);
   await expect(page.locator('[data-map-status]')).toHaveCount(0);
   expect(tiles).toHaveLength(0);
   const external=page.getByRole('link',{name:'Open in Google Maps · Place 0'});
   const maps=new URL((await external.getAttribute('href'))!);
   expect(maps.searchParams.get('query')).toBe('41.889373,12.492438');
-  await page.getByRole('button',{name:'Show map',exact:true}).click();
-  await expect(page.locator('[data-map-status]')).toHaveAttribute('data-map-status','ready');
+  const map=page.locator('[data-map-status]');
+  const list=page.locator('main ol');
+  const open=page.getByRole('button',{name:narrow?'Map':'Show map',exact:true});
+  await open.click();
+  await expect(map).toHaveAttribute('data-map-status','ready');
+  const zoom=await map.getByRole('button',{name:'Zoom in'}).boundingBox();
+  expect(zoom!.width).toBeGreaterThanOrEqual(44);
+  expect(zoom!.height).toBeGreaterThanOrEqual(44);
+  if(narrow){
+   await expect(list).toBeHidden();
+   const pan=page.getByRole('button',{name:'Pan the map',exact:true});
+   await expect(map).not.toHaveClass(/leaflet-touch-drag/);
+   await pan.click();
+   await expect(map).toHaveClass(/leaflet-touch-drag/);
+   await pan.click();
+   await expect(map).not.toHaveClass(/leaflet-touch-drag/);
+  }else{
+   const panel=page.getByRole('region',{name:'Map of places',exact:true});
+   const listBox=(await list.boundingBox())!;
+   const panelBox=(await panel.boundingBox())!;
+   expect(panelBox.x).toBeGreaterThan(listBox.x+listBox.width-1);
+   expect(listBox.width/(listBox.width+panelBox.width)).toBeCloseTo(.55,2);
+   await expect(panel).toHaveCSS('position','sticky');
+  }
   expect(tiles.length).toBeGreaterThan(0);
   const pin=page.getByRole('button',{name:'2. Place 1'});
+  await expect(pin).toHaveCSS('display','grid');
   await pin.focus();
   await pin.press('Space');
   await expect(pin).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('#place-test-1')).toHaveAttribute('data-selected','true');
-  await expect(page.getByRole('link',{name:'Read about this place · Place 1'})).toHaveAttribute('href','#place-test-1');
+  const jump=page.getByRole('link',{name:'Read about this place · Place 1'});
+  await expect(jump).toHaveAttribute('href','#place-test-1');
+  await jump.click();
+  await expect(page.locator('#place-test-1')).toBeFocused();
+  await expect(page).toHaveURL(/#place-test-1$/);
+  if(narrow)await expect(map).toHaveCount(0);
   await page.getByRole('button',{name:'Show on map · Place 3'}).focus();
   await page.getByRole('button',{name:'Show on map · Place 3'}).press('Enter');
   await expect(page.getByRole('button',{name:'4. Place 3'})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('region',{name:'Map of places',exact:true})).toBeFocused();
   await expect(page.getByRole('link',{name:'Fixture tiles'})).toBeVisible();
-  const mapBox=await page.locator('[data-map-status]').boundingBox();
-  const listBox=await page.locator('main ol').boundingBox();
-  expect(mapBox).not.toBeNull();
-  expect(listBox).not.toBeNull();
-  if(narrow) expect(listBox!.y).toBeGreaterThan(mapBox!.y);
-  else expect(mapBox!.x).toBeGreaterThan(listBox!.x+listBox!.width-1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   const axe=await new AxeBuilder({page}).include('main').analyze();
   expect(axe.violations.map(item=>item.id)).toEqual([]);
-  await page.getByRole('button',{name:'Hide map',exact:true}).click();
+  await page.getByRole('button',{name:narrow?'List':'Hide map',exact:true}).click();
   await expect(page.locator('[data-map-status]')).toHaveCount(0);
  });
 
- test('tile failures retain list navigation',async({page})=>{
+ test('tile failures retain list navigation',async({page},info)=>{
   await page.route('https://tiles.example.test/**',route=>route.abort('failed'));
+  const narrow=info.project.name==='mobile';
   await page.goto('/explore/it/example');
-  await page.getByRole('button',{name:'Pokaż mapę',exact:true}).click();
+  await page.getByRole('button',{name:narrow?'Mapa':'Pokaż mapę',exact:true}).click();
   await expect(page.locator('[data-map-status]')).toHaveAttribute('data-map-status','error');
   await expect(page.getByText(/Mapa jest chwilowo niedostępna/)).toBeVisible();
+  if(narrow)await page.getByRole('button',{name:'Lista',exact:true}).click();
   await expect(page.getByRole('link',{name:'Otwórz w Google Maps · Obiekt 0'})).toBeVisible();
-  await expect(page.locator('main ol li')).toHaveCount(5);
+  await expect(page.locator('main ol > li')).toHaveCount(5);
  });
 });

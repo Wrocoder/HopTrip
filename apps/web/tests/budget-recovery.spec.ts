@@ -1,3 +1,4 @@
+import {selectLanguage} from './header-helpers';
 import {test,expect} from '@playwright/test';
 import {emptyBudget} from '../src/lib/trip-budget';
 import {budgetText} from '../src/lib/i18n/budget-copy';
@@ -20,7 +21,7 @@ test('321 PLN, travellers and selected tickets survive an invalid date, reload a
  await page.reload();
  const message='Przywrócono kwoty, podróżnych i wydarzenia. Popraw daty pobytu, aby wznowić obliczenia i wyszukiwanie.';
  for(const [locale,name] of [['pl','Polski'],['en','English'],['ru','Русский'],['uk','Українська']] as const){
-  if(locale!=='pl')await page.locator('.language-switcher').getByRole('link',{name,exact:true}).click();
+  if(locale!=='pl')await selectLanguage(page,page.locator('.language-switcher').getByRole('link',{name,exact:true}));
   await expect(page.locator('html')).toHaveAttribute('lang',locale);
   await expect(page.getByText(budgetText(locale,message),{exact:true})).toBeVisible();
   await expect(page.locator('#budget-hotel')).toHaveValue('321');

@@ -11,15 +11,17 @@ import {homeText,type HomeKey} from "../lib/i18n/home-copy";
 import {localizedHref,languageAlternates,pageLocales} from "../lib/i18n/routing";
 import {HomeOrigin} from './components/home-origin';
 import {DealGrid} from './components/catalog';
-import {shortTripSelection} from '../lib/short-trip-selection';
+import {homeShortTripSelection} from '../lib/short-trip-selection';
 import {searchFilters,type SearchRaw} from '../lib/search-policy';
 import {destinationImage} from '../lib/destination-imagery';
-import {DestinationCard} from './components/destination-card';
+import {DestinationCard,DestinationPhoto,DestinationPhotoCredit} from './components/destination-card';
 import destinationStyles from './components/destination-card.module.css';
 import {loadHomeCollections} from '../lib/home-collections';
 import {HomeCollections} from './components/home-collections';
 import {destinationBrowseHref} from '../lib/destination-directory';
 import {directoryCopy} from '../lib/i18n/directory-copy';
+import {exploreCopy} from '../lib/i18n/explore-copy';
+import './home.css';
 export const dynamic="force-dynamic";
 type Props={searchParams:Promise<SearchRaw>;locale?:Locale};
 export function generateMetadata({locale="pl"}:{locale?:Locale}={}):Metadata {
@@ -44,9 +46,17 @@ export default async function HomePage({searchParams,locale="pl"}:Props) {
   const filters={origin,duration_min:"2",duration_max:"4"};
   let deals:Deal[]=[], failed=false;
   const [offers,collections]=await Promise.all([Promise.allSettled([getDeals({...filters,limit:"100"})]).then(([result])=>result),loadHomeCollections(origin)]);
-  if(offers.status==="fulfilled")deals=shortTripSelection(offers.value,origin);else failed=true;
+  if(offers.status==="fulfilled")deals=homeShortTripSelection(offers.value,origin);else failed=true;
+  const heroPhoto=<figure className="home-hero-media">
+    <DestinationPhoto slug="venice" locale={locale} className="home-hero-photo" sizes="(max-width: 700px) calc((100vw - 32px) / 2), (max-width: 1344px) 50vw, 680px" eager/>
+    <figcaption><DestinationPhotoCredit slug="venice" locale={locale}/></figcaption>
+  </figure>;
   return <main className="page-shell home-page">
-    <HomeOrigin airports={airports} destinations={destinations} initialOrigin={origin} initialFilters={heroFilters} count={deals.length} initialFailed={failed} locale={locale} collections={collections} collectionPreviews={<HomeCollections collections={collections} locale={locale}/>}><DealGrid deals={deals} locale={locale} preview/></HomeOrigin>
+    <HomeOrigin airports={airports} destinations={destinations} initialOrigin={origin} initialFilters={heroFilters} count={deals.length} initialFailed={failed} locale={locale} collections={collections} heroPhoto={heroPhoto} collectionPreviews={<HomeCollections collections={collections} locale={locale}/>}><DealGrid deals={deals} locale={locale} preview withPhoto/></HomeOrigin>
+    {process.env.EXPLORE_ENABLED==="true"&&(locale==='pl'||locale==='en')&&<section className="home-section home-explore" aria-labelledby="home-explore">
+      <div><h2 id="home-explore">{t('Co zobaczyć w podróży?')}</h2><p>{t('Przejrzyj przewodniki po miastach i zaplanuj zwiedzanie.')}</p></div>
+      <Link prefetch={false} className="button button-secondary" href={localizedHref('/explore',locale)}>{exploreCopy[locale].title}</Link>
+    </section>}
     <section className="home-section destination-links" aria-labelledby="home-destinations">
       <h2 id="home-destinations">{pl.destinations}</h2>
       <p>{directoryCopy[locale].home}</p>

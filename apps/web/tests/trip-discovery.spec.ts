@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import {revealSiteLinks} from './header-helpers';
 
 test.beforeEach(async({page})=>{
  await page.addInitScript(()=>localStorage.setItem('hoptrip.consent.v1',JSON.stringify({version:1,analytics:false,marketing:false,at:Date.now()})));
@@ -7,11 +8,13 @@ test.beforeEach(async({page})=>{
 
 test('home explains events and saved plans are reachable in the main navigation',async({page},testInfo)=>{
  await page.goto('/');
- await expect(page.locator('.hero')).toContainText('koncerty i mecze');
+ await expect(page.locator('.hero')).toContainText('Odkryj tanie loty');
  const saved=page.getByRole('navigation',{name:'Nawigacja główna'}).getByRole('link',{name:'Zapisane',exact:true});
+ await revealSiteLinks(page);
  await expect(saved).toBeInViewport();
  await saved.click();
  await expect(page).toHaveURL(/\/saved$/);
+ await revealSiteLinks(page);
  await expect(saved).toHaveAttribute('aria-current','page');
  await page.setViewportSize({width:320,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

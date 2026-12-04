@@ -37,15 +37,21 @@ for(const width of [320,375,390,768,1440])test.describe(`${width}px`,()=>{
   const deal=await dealResponse.json(),start=deal.trip_start as string;
   const endDate=new Date(`${start}T12:00:00Z`);endDate.setUTCDate(endDate.getUTCDate()+2);const end=endDate.toISOString().slice(0,10);
   await page.goto(localizedHref('/?origin=WRO',locale));
-  for(const link of await page.locator('.site-nav a,.language-switcher a').all())await fit(link);
+  const menu=page.locator(width<=900?'.site-nav-mobile > summary':'.site-nav-more > summary');
+  await menu.click();
+  for(const link of await page.locator('.site-nav a:visible').all())await fit(link);
+  const language=page.locator('.header-language > summary');
+  await language.click();
+  for(const link of await page.locator('.language-switcher a:visible').all())await fit(link);
+  await language.click();
   const hero=page.locator('.hero-search'),origin=hero.locator('input[name="origin"]'),destination=hero.locator('input[name="destination"]');
   await origin.fill('WRO');await origin.press('ArrowDown');await origin.press('Enter');
   await destination.fill('Barcelona');await destination.press('ArrowDown');await destination.press('ArrowDown');await destination.press('Enter');
   await expect(destination).toHaveAttribute('data-destination-slug','barcelona');
   await hero.locator('input[name="departure_from"]').fill(start);await hero.locator('input[name="departure_to"]').fill(start);
-  await hero.locator('input[name="budget"]').fill('500');
   await activate(hero.locator('.advanced-filters > summary'));
   await expect(hero.locator('.advanced-filters')).toHaveAttribute('open','');
+  await hero.locator('input[name="budget"]').fill('500');
   for(const field of await hero.locator('input:not([type="hidden"])').all()){
    await fit(field);expect(await field.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
   }

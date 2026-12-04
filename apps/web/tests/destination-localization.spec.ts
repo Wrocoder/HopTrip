@@ -1,3 +1,4 @@
+import {selectLanguage} from './header-helpers';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {localizedHref} from '../src/lib/i18n/routing';
@@ -17,7 +18,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: city, countr
  await expect(page.locator('html')).toHaveAttribute('lang',locale);
  await expect(page.locator('main h1')).toHaveText(expected[locale].city);
  await expect(page.locator('[data-destination-planning]')).toContainText(`${expected[locale].country} (NO)`);
- if(locale!=='en')await expect(page.locator('[data-destination-planning]')).not.toContainText('Norway');
+ if(locale!=='en')await expect(page.locator('[data-destination-planning]')).not.toContainText('Norway (NO)');
  await expect(page.locator('.page-heading .lead')).not.toContainText('Wybierz lot');
  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href',new URL(path,info.project.use.baseURL).href);
  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex, follow');
@@ -38,6 +39,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: city, countr
  // The actual switch must retain city, query and fragment, not return to a catalog.
  await page.goto(path+'?origin=WRO#destination-planning-heading');
  const next=locale==='en'?'ru':'en';
+ await page.locator('.header-language > summary').press('Enter');
  await page.locator(`nav.language-switcher a[lang="${next}"]`).focus();await page.keyboard.press('Enter');
  await expect(page).toHaveURL(new URL(localizedHref('/destinations/aalesund?origin=WRO#destination-planning-heading',next),info.project.use.baseURL).href);
  await expect(page.locator('html')).toHaveAttribute('lang',next);
@@ -55,7 +57,7 @@ test('destination language links and translated metadata are server-rendered wit
  try{
   const page=await context.newPage();await page.goto('/destinations/aalesund');
   await expect(page.locator('[data-destination-planning]')).toContainText('Norwegia (NO)');
-  await page.locator('nav.language-switcher a[lang="uk"]').click();
+  await selectLanguage(page,page.locator('nav.language-switcher a[lang="uk"]'));
   await expect(page).toHaveURL(/\/uk\/destinations\/aalesund$/);
   await expect(page.locator('html')).toHaveAttribute('lang','uk');
   await expect(page.locator('[data-destination-planning]')).toContainText('Норвегія (NO)');

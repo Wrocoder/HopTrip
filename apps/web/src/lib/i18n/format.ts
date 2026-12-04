@@ -4,6 +4,13 @@ export function money(value: string | null, locale:Locale=defaultLocale): string
   const number = Number(value);
   return Number.isFinite(number) ? new Intl.NumberFormat(intlLocales[locale], {style:"currency",currency:"PLN"}).format(number) : "—";
 }
+export function flightMoney(value:string|null,locale:Locale=defaultLocale):string {
+  if(value===null||!/^-?\d+(?:\.0+)?$/.test(value))return money(value,locale);
+  const amount=Number(value);
+  return Number.isFinite(amount)
+    ? new Intl.NumberFormat(intlLocales[locale],{style:'currency',currency:'PLN',maximumFractionDigits:0}).format(amount)
+    : '—';
+}
 export function date(value: string, locale:Locale=defaultLocale): string {
   if(value.length===10 && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)) || new Date(value).toISOString().slice(0,10)!==value))return "—";
   const parsed = new Date(value.length === 10 ? value + "T12:00:00Z" : value);

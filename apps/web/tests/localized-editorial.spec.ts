@@ -1,3 +1,4 @@
+import {selectLanguage} from './header-helpers';
 import {publishedPageCount} from './seo-inventory';
 import {test,expect} from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -81,7 +82,7 @@ test("localized editorial index remains accessible at narrow widths",async({page
  expect((await new AxeBuilder({page}).include("main").analyze()).violations).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.locator(".page-heading").screenshot({path:testInfo.outputPath("editorial-uk.png")});
- await page.locator('.language-switcher a[lang="en"]').click();
+ await selectLanguage(page,page.locator('.language-switcher a[lang="en"]'));
  await expect(page.locator("html")).toHaveAttribute("lang","en");
  await expect(page.getByRole("heading",{level:1})).toHaveText(editorialCopy.en.title);
 });

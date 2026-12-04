@@ -1,3 +1,4 @@
+import {selectLanguage} from './header-helpers';
 import {test,expect} from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {tripText} from "../src/lib/i18n/trip-copy";
@@ -28,7 +29,7 @@ test("catalog to offer to saved plan keeps adults, money and partner parameters 
  await page.locator('.trip-navigation a[href="#calculator"]').click();
  let token="",localId="";
  for(const [locale,name] of [["en","English"],["ru","Русский"],["uk","Українська"],["pl","Polski"]] as const){
-  if(locale!=="en")await page.locator(".language-switcher").getByRole("link",{name,exact:true}).click();
+  if(locale!=="en")await selectLanguage(page,page.locator(".language-switcher").getByRole("link",{name,exact:true}));
   await expect(page.locator("html")).toHaveAttribute("lang",locale);
   expect(new URL(page.url()).hash).toBe("#calculator");
   await expect(page.locator("#budget-people")).toHaveValue("2");
@@ -59,7 +60,7 @@ test("catalog to offer to saved plan keeps adults, money and partner parameters 
  await saved.click();
  await expect(page.locator("#budget-hotel_total")).toHaveValue("900");
  await page.locator("#budget-hotel_total").fill("901");
- await page.locator(".language-switcher").getByRole("link",{name:"Українська",exact:true}).click();
+ await selectLanguage(page,page.locator(".language-switcher").getByRole("link",{name:"Українська",exact:true}));
  await expect(page.locator("#budget-hotel_total")).toHaveValue("901");
  expect(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("local")).toBe(localId);
  const recipient=await browser.newContext();

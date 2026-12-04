@@ -58,8 +58,10 @@ export default async function RoutePage({params,locale="pl"}:Props) {
   const search=localizedHref(`/deals?destination=${encodeURIComponent(value)}`,locale);
   return <main className="page-shell"><header className="page-heading"><p className="eyebrow">{messages.destinations}</p><h1>{destinationLabel(record,locale)}</h1>
     <p className="lead">{page?.description ?? destinationPresentation(record,locale).description}</p>
-    <p><a className="text-link" data-destination-search href={search}>{copy.search}</a></p>
-    {exploreGuide && <p><ExploreGuideLink guide={exploreGuide} locale={locale}/></p>}</header>
+    <div className="trip-actions">
+     <a className="button" data-destination-search href={search}>{copy.search}</a>
+     {exploreGuide&&<ExploreGuideLink guide={exploreGuide} locale={locale} className="button button-secondary"/>}
+    </div></header>
     <DestinationGuides slug={value} locale={locale} summaries/>
     <DestinationPlanning destination={record} locale={locale}/>
     <nav className="route-link-grid" aria-label={landingText(locale,"Wybierz długość pobytu")}><Link href={localizedHref(`/city-break?destination=${encodeURIComponent(value)}`,locale)}>{landingText(locale,"Loty na 2–4 noce")}</Link><Link href={localizedHref(`/tanie-loty-na-weekend?destination=${encodeURIComponent(value)}`,locale)}>{landingText(locale,"Loty na weekend")}</Link>{value==="rome" && <Link href={localizedHref('/routes/krakow-rome',locale)}>{landingText(locale,'Loty Kraków — Rzym')}</Link>}</nav>

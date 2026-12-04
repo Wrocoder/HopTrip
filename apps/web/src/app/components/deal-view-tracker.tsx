@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useRef,useSyncExternalStore} from "react";
+import {useEffect,useRef,useSyncExternalStore,type ComponentProps} from "react";
+import Link from "next/link";
 import {usePathname,useSearchParams} from "next/navigation";
 import {analyticsAllowed,subscribeConsent} from "../../lib/consent";
 import {track} from "../../lib/session";
@@ -10,6 +11,9 @@ export function DealViewTracker({dealSlug}:{dealSlug:string}) {
 export function PageTracker() {
  const path=usePathname(),query=useSearchParams().toString();
  useEffect(()=>{track("PAGE_VIEW");},[path,query]);return null;
+}
+export function DealCardLink({slug,...props}:{slug:string}&Omit<ComponentProps<typeof Link>,'onClick'>) {
+ return <Link {...props} onClick={()=>track("DEAL_CARD_CLICK",slug)}/>;
 }
 export function Impression({slug}:{slug:string}) {
  const marker=useRef<HTMLSpanElement>(null);

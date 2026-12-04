@@ -44,7 +44,9 @@ def test_publication(isolated_db, api_client, monkeypatch):
     assert api_client.get(url, params={"limit": 21}).status_code == 422
     assert api_client.get(url+"/it/example?locale=uk").status_code == 422
     assert api_client.get(url+"/it/example?locale=en").json()["name"] == "Example"
+    assert api_client.get(url).json()[0]["places_count"] == len(seed.items)
     seed.translations.en.name = "Replacement"
+    seed.items.append(seed.items[0].model_copy(update={"poi_id": "replacement-place", "wikidata_qid": None}))
     second = load_draft(db, seed, "test")
     assert guide(db, "it", "example", "en")["name"] == "Example"
     assert api_client.get(index).json() == published
@@ -57,7 +59,9 @@ def test_publication(isolated_db, api_client, monkeypatch):
     with pytest.raises(ValueError, match="mismatch"):
         edit_revision(db, "fr", "example", second.id, second.checksum, "test", "publish")
     change(second, "publish", expected=original.id)
+    assert search(db, "", "en", 8)[0]["places_count"] == len(seed.items)
     change(original, "rollback", expected=second.id)
+    assert search(db, "", "en", 8)[0]["places_count"] == len(seed.items) - 1
     rollback = db.scalars(select(GuideChange).where(GuideChange.operation == "rollback")).one()
     next_day = datetime.fromisoformat(published[0]["modified_at"]) + timedelta(days=1)
     rollback.changed_at = next_day

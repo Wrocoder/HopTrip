@@ -5,6 +5,7 @@ from app.db.session import get_db
 from app.main import app
 from app.models.analytics import AnalyticsEvent
 from fastapi.testclient import TestClient
+from helpers import catalog_fixture
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
@@ -67,6 +68,8 @@ def explore_analytics_client(api_client):
     ("EXPLORE_MAP_OPEN", {"city_id": 1, "map_trigger": "button"}),
     ("EXPLORE_GOOGLE_MAPS_CLICK", {"city_id": 1, "place_id": "test-0", "rank": 1}),
     ("EXPLORE_FLIGHT_CTA_CLICK", {"city_id": 1, "flight_kind": "city", "placement": "guide_header"}),
+    ("EXPLORE_CITY_CARD_CLICK", {"city_id": 1}),
+    ("EXPLORE_FLIGHT_TO_GUIDE", {"city_id": 1}),
 ])
 def test_explore_analytics_stores_bounded_context(
     explore_analytics_client, isolated_db, monkeypatch, name, context,
@@ -118,3 +121,18 @@ def test_explore_analytics_flag_and_event_boundary(explore_analytics_client, mon
     assert explore_analytics_client.post("/api/v1/analytics/events", json={
         **payload, "event_name": "PAGE_VIEW",
     }).status_code == 422
+
+
+@pytest.mark.parametrize(("slug", "status"), [
+    ("known", 202), ("missing", 404), (None, 422), ("deal?email=private@example.test", 422),
+])
+def test_flight_card_click_only_accepts_a_public_slug(explore_analytics_client, isolated_db, slug, status):
+    deal, _ = catalog_fixture(isolated_db)
+    response = explore_analytics_client.post("/api/v1/analytics/events", json={
+        "event_name": "DEAL_CARD_CLICK",
+        "anonymous_session_id": "synthetic-session",
+        "deal_slug": deal.slug if slug == "known" else slug,
+    })
+    assert response.status_code == status
+    if status == 202:
+        assert isolated_db.scalars(select(AnalyticsEvent)).one().deal_id == deal.id

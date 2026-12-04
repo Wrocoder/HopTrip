@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {revealCatalogFilters} from './filter-helpers';
 import AxeBuilder from '@axe-core/playwright';
 import {localizedHref} from '../src/lib/i18n/routing';
 import {filterText} from '../src/lib/i18n/filter-copy';
@@ -25,6 +26,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: destination 
  await expect(page.locator('.deal-card')).toHaveCount(result.total);
  await expect(page.locator('.deal-card .destination-time').first()).toContainText(c.city);
  await expect(page.locator('.deal-card').filter({has:page.locator('a[href*="weekend-fixture-unknown"]')}).locator('.destination-time')).toContainText(c.unknown);
+ await revealCatalogFilters(page);
  await page.locator('.preset-rules > summary').click();
  await expect(page.locator('.sort-explanation')).toContainText(filterText(locale,'Najwięcej czasu na miejscu'));
  expect((await new AxeBuilder({page}).include('.filter-panel').analyze()).violations).toEqual([]);

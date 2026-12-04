@@ -14,6 +14,38 @@ test.afterEach(async({request})=>{
  await request.post('http://127.0.0.1:8100/__test__/compact-card?scenario=normal');
 });
 
+test('pictured card keeps exact pricing and saves into the existing trip list',async({page},info)=>{
+ await page.goto('/deals?origin=WRO&sort=price');
+ const cards=page.locator('.pictured-offer');
+ const card=cards.first();
+ const photo=card.locator('.offer-photo');
+ const image=photo.locator('img');
+ await expect(card).toContainText('Barcelona');
+ await expect(card.locator('.deal-price')).toContainText(/200,25\s*zł/);
+ await expect(cards.nth(1).locator('.deal-price')).toContainText(/201\s*zł/);
+ await expect(image).toHaveAttribute('loading','eager');
+ await expect(cards.nth(1).locator('.offer-photo img')).toHaveAttribute('loading','lazy');
+ await expect(image).toHaveAttribute('srcset',/\d+w/);
+ await expect.poll(()=>image.evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBeGreaterThan(0);
+ const dimensions=await photo.boundingBox();
+ expect(dimensions!.width/dimensions!.height).toBeCloseTo(16/9,2);
+ if(info.project.name==='desktop'){
+  const rows=await cards.locator('.deal-card-bottom').evaluateAll(nodes=>nodes.slice(0,3).map(node=>node.getBoundingClientRect().top));
+  expect(Math.max(...rows)-Math.min(...rows)).toBeLessThan(2);
+ }
+ const save=card.getByRole('button',{name:'Zapisz lot · Barcelona'});
+ await expect(save).toBeEnabled();
+ await save.press('Enter');
+ await expect(page).toHaveURL(/\/deals\?origin=WRO&sort=price$/);
+ const saved=card.getByRole('link',{name:'Zapisane loty · Barcelona'});
+ await expect(saved).toBeVisible();
+ await page.reload();
+ await saved.click();
+ await expect(page.getByRole('heading',{name:/\(1\/20\)/})).toBeVisible();
+ await page.getByRole('link',{name:/Wrocław → Barcelona/}).click();
+ await expect(page).toHaveURL(/\/trip#local=/);
+});
+
 for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: card exposes price, CTA and material warnings for every quality state`,async({page,request},info)=>{
  test.setTimeout(120000);
  for(const scenario of ['complete','partial','critical'] as const){
@@ -24,7 +56,7 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: card exposes
   await expect(card).toHaveCount(1);
   await expect(card.locator('.deal-origin')).toContainText('WRO');
   await expect(card.locator('.deal-price')).toContainText(catalogText(locale,'za osobę · w obie strony'));
-  await expect(card.locator('.card-cta')).toHaveText(new RegExp(catalogText(locale,'Zobacz szczegóły lotu')));
+  await expect(card.locator('.card-cta')).toHaveText(new RegExp(catalogText(locale,'Zobacz lot')));
   await expect(card.locator('.price-summary')).toBeVisible();
   await expect(card.locator('.price-freshness > p').nth(1)).toBeVisible();
   await expect(card.locator('.card-cost-scope')).toBeVisible();

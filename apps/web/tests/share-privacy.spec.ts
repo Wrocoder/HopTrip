@@ -1,3 +1,4 @@
+import {selectLanguage} from './header-helpers';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {encodeTrip,tripPath} from '../src/lib/shared-trip';
@@ -39,7 +40,7 @@ test('native sections, skip link, reload, Back/Forward and language switching re
  await page.goBack();await expect(page).toHaveURL(/&section=calculator$/);await expect(page.locator('#budget-food')).toHaveValue('37.42');
  await page.goForward();await expect(page).toHaveURL(/&section=trip-flight$/);
  await page.locator('.skip-link').focus();await page.keyboard.press('Enter');await expect(page).toHaveURL(/&section=content$/);
- await page.locator('.language-switcher').getByRole('link',{name:'Українська',exact:true}).click();await expect(page.locator('#budget-food')).toHaveValue('37.42');expect(page.url()).toContain('/uk/trip#plan='+token);
+ await selectLanguage(page,page.locator('.language-switcher').getByRole('link',{name:'Українська',exact:true}));await expect(page.locator('#budget-food')).toHaveValue('37.42');expect(page.url()).toContain('/uk/trip#plan='+token);
 });
 test('local editing is available during catalog failure and a late response cannot replace a different fragment',async({page})=>{
  let release:()=>void=()=>{};const gate=new Promise<void>(resolve=>{release=resolve;});

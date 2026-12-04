@@ -8,7 +8,7 @@ import {destinationImage} from '../src/lib/destination-imagery';
 import {directoryCopy} from '../src/lib/i18n/directory-copy';
 
 test.beforeEach(async({page,request})=>{
- await request.post('http://127.0.0.1:8100/__test__/short-trips?enabled=true');
+ await request.post('http://127.0.0.1:8100/__test__/short-trips?enabled=true&diverse=true');
  await page.addInitScript(()=>localStorage.setItem('hoptrip.consent.v1',JSON.stringify({version:1,analytics:false,marketing:false,at:Date.now()})));
 });
 test.afterEach(async({request})=>{await request.post('http://127.0.0.1:8100/__test__/short-trips?enabled=false');});

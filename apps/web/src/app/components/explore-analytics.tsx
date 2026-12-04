@@ -24,7 +24,7 @@ export function ExploreView({cityId,resultCount}:{cityId?:number;resultCount?:nu
  return null;
 }
 
-type LinkEvent = 'EXPLORE_GOOGLE_MAPS_CLICK' | 'EXPLORE_FLIGHT_CTA_CLICK';
+type LinkEvent = 'EXPLORE_GOOGLE_MAPS_CLICK' | 'EXPLORE_FLIGHT_CTA_CLICK' | 'EXPLORE_CITY_CARD_CLICK' | 'EXPLORE_FLIGHT_TO_GUIDE';
 export function ExploreLink<Event extends LinkEvent>({event,context,...props}:{
  event:Event;context:ExploreEvents[Event];
 } & Omit<ComponentProps<'a'>,'onClick'>) {

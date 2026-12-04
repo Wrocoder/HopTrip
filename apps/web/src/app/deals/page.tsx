@@ -40,10 +40,11 @@ async function DealResultsPage({searchParams,path="/deals",locale="pl"}:Props) {
   const catalogPath=localizedHref(path,locale);
   const raw=await searchParams;
   const filters=searchFilters(raw,path);
+  const offerFilters=path==='/city-break'?{...filters,round_trip:'true'}:filters;
   const landing=path!=="/deals" ? landingPage(path,locale) : undefined;
   let total=0;
   let deals:Deal[]=[],airports:Airport[]=[],destinations:Destination[]=[],error="";
-  const [offers,origins,places,alerts]=await Promise.allSettled([getDealResults({...filters,limit:"12",...(path==="/city-break" ? {round_trip:"true"} : {})}),getAirports(),getDestinations(),alertsEnabled()]);
+  const [offers,origins,places,alerts]=await Promise.allSettled([getDealResults({...offerFilters,limit:"12"}),getAirports(),getDestinations(),alertsEnabled()]);
   const alertQuery=new URLSearchParams(filters);
   if(filters.origin==="WAW,WMI")alertQuery.delete("origin");
   for(const key of ["offset","sort"])alertQuery.delete(key);
@@ -75,7 +76,7 @@ async function DealResultsPage({searchParams,path="/deals",locale="pl"}:Props) {
     const query=new URLSearchParams({...filters,offset:String(next)});
     return localizedHref(searchUrl(path,Object.fromEntries(query)),locale);
   }
-  return <main className="page-shell catalog-page"><header className="page-heading"><p className="eyebrow">{t("Loty z Polski")}</p><h1>{landing?.heading ?? pl.deals}</h1><p className="lead">{landing?.intro ?? pl.flightOnly}</p></header>
+  return <main className="page-shell catalog-page"><header className="page-heading"><h1>{landing?.heading ?? pl.deals}</h1><p className="lead">{landing?.intro ?? pl.flightOnly}</p></header>
 
     <SearchResultTracker context={{filters:analyticsFilters(filters,airports,destinations),...(error ? {error:searchError} : {result_count:deals.length})}}/>
     {path==='/tanie-loty-na-weekend'&&landing&&<CatalogLinks page={landing} locale={locale} filters={filters}/>}
@@ -85,7 +86,7 @@ async function DealResultsPage({searchParams,path="/deals",locale="pl"}:Props) {
       <Link prefetch={false} href={localizedHref('/deals',locale)}>{t('Wyczyść parametry wyszukiwania')}</Link>
     </>}><p>{temporary ? stateText(locale,'Oferty są chwilowo niedostępne. Spróbuj ponownie z tymi samymi warunkami.') : error}</p></OfferState> : <>
       <p className="result-count" role="status">{t("Liczba ofert:")} <strong>{total.toLocaleString(intlLocales[locale])}</strong>{deals.length>0 && ` · ${t("Wyświetlane:")} ${offset+1}–${offset+deals.length}`}</p>
-      {deals.length ? <DealGrid deals={deals} locale={locale} exploreGuides={exploreGuides} returnTo={Object.keys(filters).length ? searchUrl("/deals",filters) : undefined}/> : <OfferState kind="empty" title={total>0 ? t("Na tej stronie nie ma ofert") : t("Brak aktualnych ofert")} actions={total>0 ? <Link prefetch={false} href={pageLink(0)}>{t("Wróć do pierwszej strony wyników")}</Link> : <>
+      {deals.length ? <DealGrid deals={deals} locale={locale} exploreGuides={exploreGuides} returnTo={Object.keys(offerFilters).length ? searchUrl("/deals",offerFilters) : undefined}/> : <OfferState kind="empty" title={total>0 ? t("Na tej stronie nie ma ofert") : t("Brak aktualnych ofert")} actions={total>0 ? <Link prefetch={false} href={pageLink(0)}>{t("Wróć do pierwszej strony wyników")}</Link> : <>
         {recovery.map(option=><Link key={option.label} prefetch={false} href={localizedHref(option.href,locale)}>{t(option.label)}</Link>)}
         {recovery.length===0 && <Link prefetch={false} href={localizedHref('/info/price-freshness',locale)}>{t('Sprawdź, jak aktualizujemy oferty')}</Link>}
       </>}><p>{t("Zmień wybrany warunek, aby rozszerzyć wyszukiwanie. Filtry pozostają bez zmian, dopóki nie wybierzesz opcji.")}</p></OfferState>}

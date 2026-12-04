@@ -1,6 +1,11 @@
 import type {Locale} from './config.ts';
 
 export const homeCopy={
+ 'Twoja następna podróż zaczyna się tutaj.':['Your next trip starts here.','Твоё следующее путешествие начинается здесь.','Твоя наступна подорож починається тут.'],
+ 'Odkryj tanie loty i najciekawsze miejsca w Europie.':['Find affordable flights and discover places to visit across Europe.','Найди недорогие перелёты и интересные места в Европе.','Знайди недорогі перельоти та цікаві місця в Європі.'],
+ 'Jak wybieramy oferty?':['How do we choose offers?','Как мы выбираем предложения?','Як ми добираємо пропозиції?'],
+ 'Co zobaczyć w podróży?':['What is worth seeing on your trip?','Что посмотреть в поездке?','Що подивитися в подорожі?'],
+ 'Przejrzyj przewodniki po miastach i zaplanuj zwiedzanie.':['Browse city guides and plan what to see.','Открой путеводители по городам и выбери, что посмотреть.','Переглянь путівники містами та вибери, що подивитися.'],
  'Kolekcje na krótki wyjazd':['Short trip collections','Подборки коротких поездок','Добірки коротких подорожей'],
  'Zaplanuj podróż':['Plan your trip','Спланируй поездку','Сплануй подорож'],
  'Zapisane wyjazdy':['Saved trips','Сохранённые поездки','Збережені подорожі'],
