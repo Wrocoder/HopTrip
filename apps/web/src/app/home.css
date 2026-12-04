@@ -6,7 +6,8 @@ main.home-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
   grid-template-areas: "intro photo" "search search";
-  row-gap: var(--space-4);
+  gap: var(--space-4) 0;
+  align-items: stretch;
   padding: 0;
 }
 
