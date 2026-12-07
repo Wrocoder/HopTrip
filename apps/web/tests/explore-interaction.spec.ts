@@ -1,10 +1,9 @@
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import catalog from '../../api/app/data/destinations.json';
 
 test.skip(process.env.EXPLORE_ENABLED!=='true','Requires the isolated Explore fixture');
 
-test('Explore cards show published guides and link directly to the reviewed places',async({page},info)=>{
+test('Explore cards show published guides and link directly to the reviewed places',async({page,request},info)=>{
  await page.addInitScript(()=>localStorage.setItem('hoptrip.consent.v1',JSON.stringify({version:1,analytics:false,marketing:false,at:Date.now()})));
  await page.setViewportSize({width:info.project.name==='mobile'?320:1440,height:900});
  for(const [locale,landing,heading,city,country,count,action] of [
@@ -15,8 +14,11 @@ test('Explore cards show published guides and link directly to the reviewed plac
   await expect(page.getByRole('heading',{name:heading,level:1})).toBeVisible();
   const cards=await page.locator('main ul a:has(h3)').evaluateAll(links=>
    links.map(link=>link.getAttribute('href')));
-  const paths=catalog.destinations.map(({country_code,slug})=>`${landing}/${country_code.toLowerCase()}/${slug}`);
-  expect(cards).toEqual(expect.arrayContaining(paths));
+  const directory=await request.get(`http://127.0.0.1:8100/api/v1/explore/directory?locale=${locale}`);
+  expect(directory.ok()).toBe(true);
+  const published=await directory.json() as {country:string;slug:string}[];
+  expect(published.length).toBeGreaterThan(20);
+  expect(new Set(cards)).toEqual(new Set(published.map(({country,slug})=>`${landing}/${country}/${slug}`)));
   for(const path of ['at/vienna','hu/budapest','pt/lisbon']){
    const card=page.locator(`main a[href="${landing}/${path}"]`);
    await expect(card).toContainText(count);
