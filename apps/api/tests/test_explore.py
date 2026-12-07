@@ -18,11 +18,14 @@ def test_publication(isolated_db, api_client, monkeypatch):
     assert load_draft(db, seed, "retry").id == original.id
     url = "/api/v1/explore/cities"
     index = "/api/v1/explore/index"
+    directory = "/api/v1/explore/directory"
     assert api_client.get(url).status_code == 404
     assert api_client.get(index).status_code == 404
+    assert api_client.get(directory).status_code == 404
     monkeypatch.setattr(get_settings(), "explore_enabled", True)
     assert api_client.get(url).json() == []
     assert api_client.get(index).json() == []
+    assert api_client.get(directory).json() == []
     assert api_client.get(url+"/it/example").status_code == 404
 
     def change(rev, action, **opts):
@@ -45,6 +48,10 @@ def test_publication(isolated_db, api_client, monkeypatch):
     assert api_client.get(url+"/it/example?locale=uk").status_code == 422
     assert api_client.get(url+"/it/example?locale=en").json()["name"] == "Example"
     assert api_client.get(url).json()[0]["places_count"] == len(seed.items)
+    cards = api_client.get(directory, params={"locale": "en"}).json()
+    assert len(cards) == 1
+    assert cards[0]["name"] == "Example"
+    assert cards[0]["places_count"] == len(seed.items)
     seed.translations.en.name = "Replacement"
     seed.items.append(seed.items[0].model_copy(update={"poi_id": "replacement-place", "wikidata_qid": None}))
     second = load_draft(db, seed, "test")

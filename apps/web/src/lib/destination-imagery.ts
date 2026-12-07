@@ -36,9 +36,11 @@ export function destinationImage(slug:string):DestinationImage|undefined {
 const guidePhotoSlugs=new Map([
  ['es/barcelona','barcelona'], ['it/rome','rome'], ['fr/paris','paris'],
  ['cz/prague','prague'], ['pl/krakow','krakow'],
+ ['at/vienna','vienna'], ['hu/budapest','budapest'], ['pt/lisbon','lisbon'],
 ]);
 
-export function exploreCityPhoto(city:{country:string;slug:string}) {
+export function exploreCityPhoto(city:{country:string;slug:string;destination_slug?:string|null}) {
+ if(city.destination_slug && destinationImage(city.destination_slug))return city.destination_slug;
  return guidePhotoSlugs.get(`${city.country}/${city.slug}`);
 }
 

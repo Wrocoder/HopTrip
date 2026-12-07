@@ -2,7 +2,7 @@ import styles from './explore.module.css';
 import type {Metadata} from 'next';
 import {cache} from 'react';
 import {notFound} from 'next/navigation';
-import {ApiError,getExploreGuide,searchExploreCities,type ExploreGuide} from '../../lib/api';
+import {ApiError,getExploreDirectory,getExploreGuide,searchExploreCities,type ExploreGuide} from '../../lib/api';
 import {localizedHref} from '../../lib/i18n/routing';
 import {guideBudgetHref,guideFlightLocale,tileProvider,type ExploreLocale} from '../../lib/explore';
 import {exploreCityPhoto} from '../../lib/destination-imagery';
@@ -32,7 +32,7 @@ const readGuide=cache(async(key:string,locale:ExploreLocale)=>{
  catch(e){if(e instanceof ApiError&&e.status===404)notFound();throw e;}
 });
 const readCities=cache(async(q:string,locale:ExploreLocale)=>{
- try{return {status:'ok',cities:await searchExploreCities(q,locale)} as const;}
+ try{return {status:'ok',cities:await (q?searchExploreCities(q,locale):getExploreDirectory(locale))} as const;}
  catch(e){
   if(!(e instanceof ApiError))throw e;
   return {status:e.status===429?'rateLimited':'unavailable',cities:[]} as const;

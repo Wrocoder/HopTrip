@@ -142,20 +142,31 @@ def index_entries(db: Session) -> list[dict]:
             for country, slug, modified in db.execute(stmt)]
 
 
+def city_cards():
+    places_count = (select(func.count()).select_from(GuideItem)
+                    .where(GuideItem.revision_id == GuideRevision.id).scalar_subquery())
+    return (public_revisions().add_columns(places_count, Destination.slug)
+            .outerjoin(Destination, flight_destination_join()))
+
+
+def directory(db: Session, locale: Locale) -> list[dict]:
+    stmt = city_cards().order_by(GuideCity.country, GuideCity.slug)
+    return [{**city_result(city, rev, locale), "places_count": count, "destination_slug": destination}
+            for city, rev, count, destination in db.execute(stmt)]
+
+
 def search(db: Session, q: str, locale: Locale, limit: int) -> list[dict]:
     term = normalize(q)
     matches = (select(GuideAlias.revision_id,
                       func.min(case((GuideAlias.term == term, 0), else_=1)).label("priority"))
                .where(GuideAlias.term.startswith(term, autoescape=True))
                .group_by(GuideAlias.revision_id).subquery())
-    places_count = (select(func.count()).select_from(GuideItem)
-                    .where(GuideItem.revision_id == GuideRevision.id).scalar_subquery())
-    stmt = (public_revisions().add_columns(places_count)
+    stmt = (city_cards()
             .join(matches, matches.c.revision_id == GuideRevision.id)
             .order_by(matches.c.priority, GuideCity.country, GuideRevision.region, GuideCity.id)
             .limit(limit))
-    return [{**city_result(city, rev, locale), "places_count": count}
-            for city, rev, count in db.execute(stmt)]
+    return [{**city_result(city, rev, locale), "places_count": count, "destination_slug": destination}
+            for city, rev, count, destination in db.execute(stmt)]
 
 
 def flight_destination_join():

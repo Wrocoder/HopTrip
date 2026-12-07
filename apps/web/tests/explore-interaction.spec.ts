@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import catalog from '../../api/app/data/destinations.json';
 
 test.skip(process.env.EXPLORE_ENABLED!=='true','Requires the isolated Explore fixture');
 
@@ -12,6 +13,15 @@ test('Explore cards show published guides and link directly to the reviewed plac
  ] as const){
   await page.goto(landing);
   await expect(page.getByRole('heading',{name:heading,level:1})).toBeVisible();
+  const cards=await page.locator('main ul a:has(h3)').evaluateAll(links=>
+   links.map(link=>link.getAttribute('href')));
+  const paths=catalog.destinations.map(({country_code,slug})=>`${landing}/${country_code.toLowerCase()}/${slug}`);
+  expect(cards).toEqual(expect.arrayContaining(paths));
+  for(const path of ['at/vienna','hu/budapest','pt/lisbon']){
+   const card=page.locator(`main a[href="${landing}/${path}"]`);
+   await expect(card).toContainText(count);
+   await expect(card.locator('img')).toHaveAttribute('srcset',/\d+w/);
+  }
   const guide=page.getByRole('link',{name:new RegExp(`^${city} · .* ${country} · ${action}$`)});
   await expect(guide).toContainText(count);
   await expect(guide.locator('img')).toHaveAttribute('srcset',/\d+w/);
@@ -24,6 +34,17 @@ test('Explore cards show published guides and link directly to the reviewed plac
   await expect(page.locator('html')).toHaveAttribute('lang',locale);
  }
 });
+
+for(const [country,destination] of [['at','vienna'],['hu','budapest'],['pt','lisbon']]){
+ test(`${destination} guide links to flights in both languages`,async({page})=>{
+  for(const prefix of ['', '/en']){
+   await page.goto(`${prefix}/explore/${country}/${destination}`);
+   await expect(page.locator('main ol > li')).toHaveCount(5);
+   await expect(page.locator('[data-explore-flights]'))
+    .toHaveAttribute('href',`${prefix}/deals?destination=${destination}`);
+  }
+ });
+}
 
 test('suggestions resolve aliases and preserve ambiguity with keyboard navigation',async({page},info)=>{
  await page.goto('/en/explore');
@@ -86,11 +107,13 @@ test('late suggestions cannot replace the current input and upstream loss has a 
  } finally {release();}
 });
 
-test('all five pilot names are searchable in both locales',async({request})=>{
+test('all curated cities are searchable in both locales',async({request})=>{
  const endpoint='http://127.0.0.1:8100/api/v1/explore/cities';
  for(const [country,slug,pl,en] of [
   ['it','rome','Rzym','Rome'],['es','barcelona','Barcelona','Barcelona'],
   ['fr','paris','Paryż','Paris'],['cz','prague','Praga','Prague'],['pl','krakow','Krakow','Kraków'],
+  ['at','vienna','Wiedeń','Vienna'],['hu','budapest','Budapeszt','Budapest'],['pt','lisbon','Lizbona','Lisbon'],
+  ['at','vienna','Wien','Wien'],['pt','lisbon','Lisboa','Lisboa'],
  ]){
   for(const [locale,query] of [['pl',pl],['en',en]]){
    const response=await request.get(endpoint+'?'+new URLSearchParams({locale,q:query}));

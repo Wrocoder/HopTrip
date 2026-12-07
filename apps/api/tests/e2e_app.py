@@ -753,6 +753,7 @@ if get_settings().explore_enabled:
     from pathlib import Path
 
     from app.schemas.explore import GuideSeed
+    from app.services.destinations import CATALOG
     from app.services.explore import edit_revision, load_draft
 
     with Session(engine) as db:
@@ -764,20 +765,16 @@ if get_settings().explore_enabled:
         )
         seed.items[0].photo = rome.items[0].photo
         twin = seed.model_copy(update={"country": "fr", "region": "Second region", "aliases": {}})
-        db.add(Destination(slug="prague", city="Prague", country="Czechia", country_code="CZ"))
+        existing = set(db.scalars(select(Destination.slug)))
+        for row in json.loads(CATALOG.read_text(encoding="utf-8-sig"))["destinations"]:
+            if row["slug"] not in existing:
+                db.add(Destination(**{key: row[key] for key in ("slug", "city", "country", "country_code")}))
         db.flush()
         load_draft(db, seed.model_copy(update={"slug": "draft-milan", "destination": "milan"}), "synthetic")
-        previews = []
-        for path in sorted((Path(__file__).parents[1] / "app/data/explore").glob("*/*.json")):
-            city = GuideSeed.model_validate_json(path.read_bytes())
-            if city.slug in ("rome", "barcelona"):
-                previews.append(city)
-                continue
-            previews.append(seed.model_copy(update={
-                "country": city.country, "slug": city.slug, "region": city.region,
-                "aliases": city.aliases, "translations": city.translations,
-                "destination": city.slug if city.slug == "prague" else None,
-            }))
+        previews = [
+            GuideSeed.model_validate_json(path.read_bytes())
+            for path in sorted((CATALOG.parent / "explore").glob("*/*.json"))
+        ]
         for draft in (seed, twin, *previews):
             revision = load_draft(db, draft, "synthetic")
             for language in ("pl", "en"):

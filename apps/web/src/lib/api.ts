@@ -146,7 +146,7 @@ export const getDepartureDeals = (code:string) => getDeals({origin:code});
 export const getDestinationDeals = (slug:string) => getDeals({destination:slug});
 
 export type ExploreCity={id:number;name:string;slug:string;country:string;region:string};
-export type ExploreCityResult=ExploreCity & {places_count?:number};
+export type ExploreCityResult=ExploreCity & {places_count?:number;destination_slug?:string|null};
 export type ExplorePhoto={
  asset:string;author:string;source:string;license:string;license_url:string;
  width:number;height:number;changed:'unmodified';
@@ -170,6 +170,8 @@ export function getExploreGuide(key:string,locale:'pl'|'en',optional=false){
 export function searchExploreCities(q:string,locale:'pl'|'en'){
  return getJson('/api/v1/explore/cities?'+new URLSearchParams({locale,q}),isExploreCities);
 }
+export const getExploreDirectory = (locale:'pl'|'en') =>
+ getJson('/api/v1/explore/directory?'+new URLSearchParams({locale}),isExploreCities);
 export function getFlightGuides(destinationSlugs:readonly string[],locale:'pl'|'en'){
  const query = new URLSearchParams({locale});
  for (const slug of destinationSlugs) query.append('destination',slug);

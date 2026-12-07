@@ -157,7 +157,9 @@ export function isExploreIndex(v:unknown):v is ExploreIndexEntry[] {
  }));
 }
 export function isExploreCities(v:unknown):v is ExploreCityResult[]{
- return Array.isArray(v)&&v.every(item=>shape(item,exploreCityFields,{places_count:integer}));
+ return Array.isArray(v)&&v.every(item=>shape(item,exploreCityFields,{
+  places_count:integer,destination_slug:nullable(exploreDestinationSlug),
+ }));
 }
 export function isExploreGuide(v:unknown):v is ExploreGuide{
  const source:Check=s=>shape(s,{label:text,url:u=>typeof u==='string'&&u.startsWith('https://')});

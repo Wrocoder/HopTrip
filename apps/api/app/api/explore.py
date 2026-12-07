@@ -48,6 +48,14 @@ def cities(locale: Locale = "pl", q: str = Query("", max_length=100),
         raise HTTPException(503, "Explore temporarily unavailable") from error
 
 
+@router.get("/directory", response_model=list[CitySearchResult])
+def directory(locale: Locale = "pl", db: Session = Depends(get_db)):
+    try:
+        return explore.directory(db, locale)
+    except OperationalError as error:
+        raise HTTPException(503, "Explore temporarily unavailable") from error
+
+
 @router.get("/cities/{country}/{slug}", response_model=GuideResult)
 def city(country: str = Path(pattern=r"^[a-z]{2}$"),
          slug: str = Path(max_length=100, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$"),

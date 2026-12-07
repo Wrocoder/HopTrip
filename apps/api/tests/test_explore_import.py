@@ -176,14 +176,19 @@ def test_idempotent_import_and_provider_failure_preserve_publication(tmp_path, s
     engine.dispose()
 
 
-def test_pilot_catalog_mapping():
+def test_curated_guide_catalog_mapping():
     data = FIXTURE.parents[3] / "app/data"
     destinations = json.loads((data / "destinations.json").read_text(encoding="utf-8-sig"))
     known = {(row["country_code"].lower(), row["slug"]) for row in destinations["destinations"]}
     cities = [GuideSeed.model_validate_json(p.read_bytes()) for p in (data / "explore").glob("*/*.json")]
-    assert len(cities) == 5
+    assert {(city.country, city.destination) for city in cities} == known
+    assert len(cities) == len(known)
     for city in cities:
         assert (city.country, city.destination) in known
         assert len(city.items) == 5
         assert len({place.category for place in city.items}) >= 3
-        assert all(place.wikidata_qid for place in city.items)
+        prepare_draft(city, None)
+        for place in city.items:
+            if not place.wikidata_qid:
+                assert {source.url.host for source in place.sources} - {"www.openstreetmap.org"}
+                assert any(source.url.host == "www.openstreetmap.org" for source in place.sources)

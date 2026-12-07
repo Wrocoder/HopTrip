@@ -110,6 +110,7 @@ class CityResult(Record):
 
 class CitySearchResult(CityResult):
     places_count: int = Field(ge=0)
+    destination_slug: Slug | None = None
 
 
 class FlightGuideResult(CityResult):

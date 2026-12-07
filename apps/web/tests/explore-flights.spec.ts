@@ -76,7 +76,7 @@ test('direction backlinks respect language and require a published guide',async(
  }
  await page.goto('/en/destinations/milan');
  await expect(page.locator('[data-destination-search]')).toBeVisible();
- await expect(page.locator('[data-explore-guide]')).toHaveCount(0);
+ await expect(page.locator('header.page-heading [data-explore-guide]')).toHaveAttribute('href','/en/explore/it/milan');
  await page.goto('/');
  await expect(page.locator('.deal-card [data-explore-guide]')).toHaveCount(0);
 });

@@ -1,7 +1,7 @@
 export const exploreCopy = {
  pl: {
   title:'Przewodniki po miastach', city:'Miasto', search:'Odkryj miasto', suggestions:'Podpowiedzi miast',
-  heading:'Co warto zobaczyć?', lead:'Odkryj najciekawsze miejsca i atrakcje w europejskich miastach.',
+  heading:'Co warto zobaczyć?', lead:'Odkryj miejsca warte odwiedzenia i zaplanuj kolejny wyjazd.',
   placeholder:'Wpisz miasto, np. Rzym lub Barcelona', discover:'Odkryj miasta', results:'Wyniki wyszukiwania',
   attractions:'Zobacz atrakcje', allCities:'Zobacz dostępne przewodniki',
   noPublished:'Nie ma jeszcze opublikowanych przewodników.', unavailable:'Przewodniki są chwilowo niedostępne.',
@@ -24,13 +24,13 @@ export const exploreCopy = {
   description:'Sprawdzone przewodniki po miastach z listą atrakcji, mapą i wyszukiwaniem lotów.',
   guideDescription:(name:string,region:string,places:number)=>`${name} (${region}) — ${places} miejsc do zobaczenia z opisami, źródłami i linkami do mapy.`,
   methodology:'Jak powstają przewodniki', contact:'Zgłoś błąd lub zasugeruj miejsce', privacy:'Polityka prywatności',
-  editorial:'Wybieramy od 5 do 10 miejsc w każdym mieście. Współrzędne i informacje sprawdzamy w oficjalnych źródłach turystycznych i w Wikidanych. Przy każdym miejscu podajemy źródła, a przy zdjęciu autora, źródło i licencję.',
+  editorial:'Wybieramy od 5 do 10 miejsc do każdego przewodnika. Współrzędne i informacje sprawdzamy w Wikidanych, OpenStreetMap lub oficjalnych źródłach turystycznych. Przy każdym miejscu podajemy źródła, a przy zdjęciu autora, źródło i licencję.',
   review:'Przed publikacją sprawdzamy tekst polski i angielski. Data w przewodniku oznacza ostatnią weryfikację danej wersji językowej. Przed wizytą sprawdź godziny otwarcia w źródle.',
   data:'Po otwarciu mapy przeglądarka pobiera kafelki od dostawcy podanego na mapie. Link do Google Maps prowadzi do zewnętrznej usługi. Jeśli zgodzisz się na analitykę, mierzymy m.in. liczbę wyników wyszukiwania i kliknięcia w przewodniku. Zdarzenia Explore nie zawierają wpisanych fraz ani lokalizacji użytkownika.',
  },
  en: {
   title:'City guides', city:'City', search:'Discover a city', suggestions:'City suggestions',
-  heading:'What’s worth seeing?', lead:'Discover things to see and do in European cities.',
+  heading:'What’s worth seeing?', lead:'Find places to visit and plan your next trip.',
   placeholder:'Enter a city, e.g. Rome or Barcelona', discover:'Explore cities', results:'Search results',
   attractions:'See attractions', allCities:'Browse available guides',
   noPublished:'There are no published guides yet.', unavailable:'Guides are temporarily unavailable.',
@@ -53,7 +53,7 @@ export const exploreCopy = {
   description:'Reviewed city guides with places to visit, a map and flight search.',
   guideDescription:(name:string,region:string,places:number)=>`${name} (${region}) — ${places} places to see with descriptions, sources and map links.`,
   methodology:'How we make our guides', contact:'Report a correction or suggest a place', privacy:'Privacy policy',
-  editorial:'We select 5 to 10 places in each city. We check coordinates and facts against official tourism sources and Wikidata. Each place lists its sources, and each photo credits its author, source and license.',
+  editorial:'We select 5 to 10 places for each guide. We check coordinates and facts against Wikidata, OpenStreetMap or official tourism sources. Each place lists its sources, and each photo credits its author, source and license.',
   review:'We review the Polish and English text before publication. The guide shows when its language version was last reviewed. Check opening hours at the source before visiting.',
   data:'When you open the map, your browser loads tiles from the provider credited on the map. The Google Maps link opens an external service. If you consent to analytics, we measure interactions such as the number of search results and guide clicks. Explore events exclude search terms and user location.',
  },
