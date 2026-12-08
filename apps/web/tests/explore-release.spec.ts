@@ -94,6 +94,35 @@ test('Explore index outage returns a retryable response without dropping the mai
  }finally{await request.post(toggle+'true');}
 });
 
+test('published itineraries expose localized titles and crawlable links to the listed places',async({browser})=>{
+ test.skip(!indexed,'Requires indexing in the local fixture');
+ const context=await browser.newContext({javaScriptEnabled:false,baseURL:site,userAgent:'Googlebot'});
+ try{
+  const page=await context.newPage();
+  for(const [path,title,description,first,last] of [
+   ['/explore/it/rome','Rzym — co zobaczyć w 1 lub 2 dni?','Rzym — plan zwiedzania na 1–2 dni.',
+    '#place-flavian-amphitheatre-colosseum','#place-spanish-steps'],
+   ['/en/explore/es/barcelona','Barcelona — what to see in 1 or 2 days','Barcelona — itinerary for 1–2 days.',
+    '#place-barcelona-cathedral','#place-park-guell'],
+   ['/explore/pt/porto','Porto — co zobaczyć w 1 lub 2 dni?','Porto — plan zwiedzania na 1–2 dni.',
+    '#place-sao-bento-railway-station','#place-jardins-do-palacio-de-cristal'],
+   ['/en/explore/de/berlin','Berlin — what to see in 1 or 2 days','Berlin — itinerary for 1–2 days.',
+    '#place-brandenburg-gate','#place-east-side-gallery'],
+  ] as const){
+   expect((await page.goto(path))?.status()).toBe(200);
+   await expect(page).toHaveTitle(title);
+   expect(await page.locator('head meta[name=description]').getAttribute('content')).toContain(description);
+   const route=page.locator('section[aria-labelledby="explore-itinerary"]');
+   await expect(route.locator('h3')).toHaveCount(2);
+   const stops=await route.getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href')!));
+   expect(stops).toHaveLength(5);
+   expect(stops[0]).toBe(first);
+   expect(stops.at(-1)).toBe(last);
+   for(const stop of stops)await expect(page.locator(stop)).toBeVisible();
+  }
+ }finally{await context.close();}
+});
+
 test('Explore sends bounded interactions only with analytics consent',async({page})=>{
  test.skip(!enabled,'Requires the isolated Explore fixture');
  type Event={event_name:string;explore:Record<string,unknown>;metadata:Record<string,unknown>};

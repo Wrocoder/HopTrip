@@ -8,7 +8,8 @@ import {guideBudgetHref,guideFlightLocale,tileProvider,type ExploreLocale} from 
 import {exploreCityPhoto} from '../../lib/destination-imagery';
 import {localeNames} from '../../lib/i18n/config';
 import {loadExploreFlightsHref} from '../../lib/explore-integration';
-import {exploreAbsoluteUrl,exploreAlternates,exploreIndexingEnabled} from '../../lib/explore-seo';
+import {exploreAbsoluteUrl,exploreAlternates,exploreGuideDescription,exploreIndexingEnabled} from '../../lib/explore-seo';
+import {exploreItinerary} from '../../lib/explore-itineraries';
 import {exploreCopy as copy} from '../../lib/i18n/explore-copy';
 import {ExploreLink,ExploreView} from './explore-analytics';
 import {ExplorePlaces} from './explore-places';
@@ -69,8 +70,9 @@ function flightLabel(guide:ExploreGuide,locale:ExploreLocale) {
 export async function exploreMetadata({params,searchParams}:ExploreProps):Promise<Metadata>{
  const {key,path,locale,about}=route(await params),t=copy[locale];
  const guide=key?await readGuide(key,locale):null;
- const title=guide?`${guide.name} (${guide.region}) · ${t.places}`:about?t.methodology:t.title;
- const description=guide?t.guideDescription(guide.name,guide.region,guide.items.length):about?t.editorial:t.description;
+ const hasItinerary=guide!==null && exploreItinerary(guide,locale)!==null;
+ const title=guide?(hasItinerary?t.timedGuideTitle(guide.name):`${t.guideHeading(guide.name)} · ${guide.region}`):about?t.methodology:t.title;
+ const description=guide?exploreGuideDescription(guide,locale,hasItinerary):about?t.editorial:t.description;
  const canonical=localizedHref(path,locale);
  const index=exploreIndexingEnabled() && !Object.keys(await searchParams).length &&
   (guide!==null || Boolean((await readCities('',locale)).cities.length));
@@ -95,6 +97,7 @@ export async function ExplorePage({params,searchParams}:ExploreProps){
   const budgetHref=guideBudgetHref(query.offer,query.returnTo,flightLocale);
   const provider=g.items.every(p=>Math.abs(p.latitude)<=85) ? tileProvider(process.env) : null;
   const photo=exploreCityPhoto(g);
+  const itinerary=exploreItinerary(g,locale);
   return <main className="page-shell"><article className={styles.guide}>
    <nav className={styles.breadcrumb} aria-label={t.breadcrumb}>
     <a href={localizedHref('/explore',locale)}>{t.back}</a><span aria-hidden="true">/</span>
@@ -121,6 +124,16 @@ export async function ExplorePage({params,searchParams}:ExploreProps){
      <DestinationPhotoCredit slug={photo} locale={locale}/>
     </div>}
    </header>
+   {itinerary&&<section className={styles.itinerary} aria-labelledby="explore-itinerary">
+    <h2 id="explore-itinerary">{t.itinerary}</h2>
+    <div className={styles.itineraryDays}>
+     {itinerary.map((day,index)=><div key={index}>
+      <h3>{t.itineraryDay(index+1)}</h3>
+      <p>{day.description}</p>
+      <ul>{day.stops.map(stop=><li key={stop.id}><a className="text-link" href={`#place-${stop.id}`}>{stop.name}</a></li>)}</ul>
+     </div>)}
+    </div>
+   </section>}
    <ExplorePlaces cityId={g.id} provider={provider} locale={locale} items={g.items.map(p=>({
     point:{id:p.id,name:p.name,rank:p.rank,latitude:p.latitude,longitude:p.longitude},
     content:<ExplorePlaceCard place={p} locale={locale} cityId={g.id}/>,

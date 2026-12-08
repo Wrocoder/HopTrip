@@ -17,6 +17,13 @@
 .guideMeta strong { color: var(--ink); }
 .guidePhoto { min-width: 0; align-self: start; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
 .guidePhoto details { margin-bottom: 0; }
+.itinerary { margin-block-end: var(--space-8); }
+.itineraryDays { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-4); }
+.itineraryDays > div { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.itineraryDays h3 { margin: 0 0 var(--space-2); }
+.itineraryDays p { max-width: 62ch; }
+.itineraryDays ul { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-5); }
+.itineraryDays a { display: inline-flex; align-items: center; min-height: var(--target-height); }
 .placesPanel { min-width: 0; max-width: 72ch; }
 .placesPanel > h2, .mapHeader h2 { font-size: clamp(1.5rem, 2.4vw, 2.125rem); margin: 0 0 var(--space-3); }
 .places { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
