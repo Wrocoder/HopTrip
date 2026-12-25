@@ -126,8 +126,25 @@ main.home-page {
   gap: var(--space-1);
 }
 
-.hero-search .hero-dates input {
+.hero-search .hero-dates input[type="date"] {
+  /* iOS WebKit's native control can extend past its grid column. */
+  display: block;
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   padding-inline: var(--space-2);
+}
+
+.hero-search .hero-dates input[type="date"]::-webkit-date-and-time-value {
+  min-inline-size: 0;
+  text-align: start;
+}
+
+.hero-search .hero-dates input[type="date"]::-webkit-datetime-edit {
+  min-inline-size: 0;
+  padding: 0;
 }
 
 .hero-search .compact-hint, .hero-search .weekend-options > legend {
@@ -317,13 +334,7 @@ main.home-page {
   .home-page .hero-search .filter-primary {
     grid-template-columns: minmax(0, 1fr);
   }
-  .hero-search .hero-dates input {
-    padding-inline: 5px;
-  }
-  .hero-search .hero-dates input::-webkit-datetime-edit {
-    padding: 0;
-  }
-  .hero-search .hero-dates input::-webkit-calendar-picker-indicator {
-    margin-inline-start: 0;
+  .hero-search .hero-dates .filter-secondary {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

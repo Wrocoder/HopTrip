@@ -93,6 +93,46 @@ for(const locale of ['pl','en','ru','uk'] as const)test(`${locale}: visible prim
  expect((await page.context().cookies()).find(c=>c.name==='hoptrip.origin.v1')).toBeUndefined();
 });
 
+test('homepage departure dates fit the Russian search form on narrow screens', async ({page}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({width: 393, height: 852});
+  await page.goto('/ru');
+
+  const search = page.locator('#home-search');
+  const start = search.getByLabel('Вылет с', {exact: true});
+  const end = search.getByLabel('Вылет до', {exact: true});
+  await expect(start).toHaveValue('');
+  await expect(end).toHaveValue('');
+
+  for (const width of [393, 375, 320, 1366]) {
+    await page.setViewportSize({width, height: 852});
+    const form = (await search.boundingBox())!;
+    const from = (await start.boundingBox())!;
+    const to = (await end.boundingBox())!;
+
+    for (const field of [from, to]) {
+      expect(field.x).toBeGreaterThan(form.x);
+      expect(field.x + field.width).toBeLessThan(form.x + form.width);
+      expect(field.height).toBeGreaterThanOrEqual(44);
+    }
+    if (width <= 360) {
+      expect(from.y + from.height).toBeLessThan(to.y);
+    } else {
+      expect(from.x + from.width).toBeLessThan(to.x);
+    }
+  }
+
+  await page.setViewportSize({width: 393, height: 852});
+  await start.fill('2030-05-01');
+  await end.fill('2030-05-05');
+  await search.getByRole('button', {name: 'Найти перелёты'}).click();
+  await expect(page).toHaveURL(/\/ru\/deals\?/, {timeout: 30000});
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+    departure_from: '2030-05-01',
+    departure_to: '2030-05-05',
+  });
+});
+
 test('a full search wins over a delayed earlier origin preference response',async({page})=>{
  test.setTimeout(60000);
  await page.goto('/');let held=false;let release!:()=>void;
